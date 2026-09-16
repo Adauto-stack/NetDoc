@@ -9,6 +9,7 @@ import TestesCertificacao from './pages/TestesDeCertificacao';
 import Etiquetas from './pages/Etiquetas';
 import Relatorios from './pages/Relatorios';
 import Configuracoes from './pages/Configuracoes';
+import AdicionarPonto from './pages/adicionarPonto';
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
           <Route path="/etiquetas" element={<Etiquetas />} />
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
+          <Route path="/adicionarPonto" element={<AdicionarPonto />} />
         </Routes>
       </main>
 

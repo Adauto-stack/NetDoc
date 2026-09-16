@@ -1,17 +1,20 @@
 
 import { Card } from "@/components/ui/card";
 import { CirclePlus } from "lucide-react";
-
-function CardConfi({tittle, description, icon}: {tittle: string, description: string, icon: React.ReactNode}) {
-  const handleClick = () =>{
-    console.log("Botão clicado!");
-  }
+import { useNavigate } from "react-router-dom";
+interface CardConfiProps {
+  tittle: string;
+  description: string;
+  icon: React.ReactNode;
+  onClick?: () => void;
+}
+function CardConfi({tittle, description, icon, onClick}: CardConfiProps) {
   return (
     <div>
 
 
       <div className="p-6">
-        <Card className="w-64 cursor-pointer rounded-xl border p-5 shadow-sm transition hover:shadow-md" onClick={handleClick}>
+        <Card className="w-64 cursor-pointer rounded-xl border p-5 shadow-sm transition hover:shadow-md" onClick={onClick}>
           
          
 
