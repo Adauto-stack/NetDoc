@@ -1,0 +1,76 @@
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card";
+import { switches } from "./switchdata";
+import { calcularPercentual, corDaBarra } from "./switchutils";
+import SwitchStatusBadge from "./switchstatusbadge";
+
+function SwitchTable() {
+  return (
+    <Card className="p-6 m-5">
+      <CardHeader className="p-0 mb-4">
+        <CardTitle>Equipamentos ativos</CardTitle>
+        <CardDescription>Gerência via VLAN 10</CardDescription>
+      </CardHeader>
+
+      <CardContent className="p-0 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground uppercase border-b">
+              <th className="py-3 pr-4 font-medium">Switch</th>
+              <th className="py-3 pr-4 font-medium">Modelo</th>
+              <th className="py-3 pr-4 font-medium">Rack</th>
+              <th className="py-3 pr-4 font-medium">IP</th>
+              <th className="py-3 pr-4 font-medium">Uplink</th>
+              <th className="py-3 pr-4 font-medium">Portas</th>
+              <th className="py-3 pr-4 font-medium">Ocupação</th>
+              <th className="py-3 pr-4 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {switches.map((sw) => {
+              const percentual = calcularPercentual(sw.portasUsadas, sw.portasTotal);
+
+              return (
+                <tr key={sw.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="py-3 pr-4">
+                    <span className="text-blue-600 font-medium">{sw.id}</span>
+                  </td>
+                  <td className="py-3 pr-4">{sw.modelo}</td>
+                  <td className="py-3 pr-4">{sw.rack}</td>
+                  <td className="py-3 pr-4">{sw.ip}</td>
+                  <td className="py-3 pr-4">{sw.uplink}</td>
+                  <td className="py-3 pr-4">
+                    {sw.portasUsadas}/{sw.portasTotal}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-2 w-48">
+                      <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${corDaBarra(percentual)}`}
+                          style={{ width: `${percentual}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-muted-foreground w-9 text-right">
+                        {percentual}%
+                      </span>
+                    </div>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <SwitchStatusBadge status={sw.status} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default SwitchTable;

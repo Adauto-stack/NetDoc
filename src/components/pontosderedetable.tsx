@@ -1,0 +1,94 @@
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card";
+import StatusBadge, { type Status } from "./statusbadge";
+import CategoriaBadge from "./categoriabadge";
+
+interface PontoDeRede {
+  id: string;
+  local: string;
+  patchPanel: string;
+  portaPP: number;
+  switchNome: string;
+  portaSW: number;
+  categoria: string;
+  status: Status;
+}
+
+// Dados fictícios - trocar pela chamada de API quando o backend estiver pronto
+const pontos: PontoDeRede[] = [
+  { id: "PT-001", local: "Sala 01 - Bloco A", patchPanel: "PP-A1", portaPP: 1, switchNome: "SW-A1", portaSW: 1, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-002", local: "Sala 02 - Bloco A", patchPanel: "PP-A1", portaPP: 2, switchNome: "SW-A1", portaSW: 2, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-003", local: "Sala 03 - Bloco A", patchPanel: "PP-A1", portaPP: 3, switchNome: "SW-A1", portaSW: 3, categoria: "Cat5e", status: "Inativo" },
+  { id: "PT-004", local: "Laboratório de Informática", patchPanel: "PP-A2", portaPP: 4, switchNome: "SW-A2", portaSW: 12, categoria: "Cat6A", status: "Ativo" },
+  { id: "PT-005", local: "Laboratório de Informática", patchPanel: "PP-A2", portaPP: 5, switchNome: "SW-A2", portaSW: 13, categoria: "Cat6A", status: "Ativo" },
+  { id: "PT-006", local: "Biblioteca", patchPanel: "PP-B1", portaPP: 7, switchNome: "SW-B1", portaSW: 7, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-007", local: "Secretaria", patchPanel: "PP-B1", portaPP: 8, switchNome: "SW-B1", portaSW: 8, categoria: "Cat6", status: "Defeito" },
+  { id: "PT-008", local: "Coordenação Pedagógica", patchPanel: "PP-B1", portaPP: 9, switchNome: "SW-B1", portaSW: 9, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-009", local: "Diretoria", patchPanel: "PP-B2", portaPP: 2, switchNome: "SW-B2", portaSW: 4, categoria: "Cat6A", status: "Ativo" },
+  { id: "PT-010", local: "Sala dos Professores", patchPanel: "PP-B2", portaPP: 3, switchNome: "SW-B2", portaSW: 5, categoria: "Cat6", status: "Reservado" },
+  { id: "PT-011", local: "Quadra Coberta - AP", patchPanel: "PP-C1", portaPP: 1, switchNome: "SW-C1", portaSW: 22, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-012", local: "Refeitório - AP", patchPanel: "PP-C1", portaPP: 2, switchNome: "SW-C1", portaSW: 23, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-013", local: "Portaria - CFTV", patchPanel: "PP-C1", portaPP: 5, switchNome: "SW-C1", portaSW: 24, categoria: "Cat5e", status: "Inativo" },
+  { id: "PT-014", local: "Sala 04 - Bloco C", patchPanel: "PP-C2", portaPP: 6, switchNome: "SW-C1", portaSW: 15, categoria: "Cat6", status: "Ativo" },
+  { id: "PT-015", local: "Almoxarifado", patchPanel: "PP-C2", portaPP: 7, switchNome: "SW-C1", portaSW: 16, categoria: "Cat5e", status: "Reservado" },
+];
+
+// Total real de pontos cadastrados (o backend vai fornecer isso futuramente)
+const TOTAL_PONTOS = 142;
+
+function PontosDeRedeTable() {
+  return (
+    <Card className="p-6 m-5">
+      <CardHeader className="p-0 mb-4">
+        <CardTitle>Todos os pontos</CardTitle>
+        <CardDescription>
+          {pontos.length} de {TOTAL_PONTOS} registros exibidos
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="p-0 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground uppercase border-b">
+              <th className="py-3 pr-4 font-medium">ID</th>
+              <th className="py-3 pr-4 font-medium">Localização</th>
+              <th className="py-3 pr-4 font-medium">Patch Panel</th>
+              <th className="py-3 pr-4 font-medium">Porta PP</th>
+              <th className="py-3 pr-4 font-medium">Switch</th>
+              <th className="py-3 pr-4 font-medium">Porta SW</th>
+              <th className="py-3 pr-4 font-medium">Categoria</th>
+              <th className="py-3 pr-4 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pontos.map((ponto) => (
+              <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
+                <td className="py-3 pr-4">
+                  <span className="text-blue-600 font-medium">{ponto.id}</span>
+                </td>
+                <td className="py-3 pr-4">{ponto.local}</td>
+                <td className="py-3 pr-4">{ponto.patchPanel}</td>
+                <td className="py-3 pr-4">{ponto.portaPP}</td>
+                <td className="py-3 pr-4">{ponto.switchNome}</td>
+                <td className="py-3 pr-4">{ponto.portaSW}</td>
+                <td className="py-3 pr-4">
+                  <CategoriaBadge categoria={ponto.categoria} />
+                </td>
+                <td className="py-3 pr-4">
+                  <StatusBadge status={ponto.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default PontosDeRedeTable;
