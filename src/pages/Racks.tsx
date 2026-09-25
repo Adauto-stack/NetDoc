@@ -1,10 +1,11 @@
-import Layout from "@/components/layout";
+import Layout from "../components/layout";
+import RackGrid from "../components/rackgrid";
 
 function Racks() {
   return (
-    <div className="flex flex-col h-screen">
-      <Layout Titulo="Racks" descricao="Informações sobre os racks" />
-
+    <div>
+      <Layout Titulo="Racks" descricao="Infraestrutura física por bloco" />
+      <RackGrid />
     </div>
   );
 }
