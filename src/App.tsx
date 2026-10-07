@@ -10,7 +10,8 @@ import Etiquetas from './pages/Etiquetas';
 import Relatorios from './pages/Relatorios';
 import Configuracoes from './pages/Configuracoes';
 import AdicionarPonto from './pages/adicionarPonto';
-
+import AdicionarLocal from './pages/adicionarLocal';
+import AdicionarRacks from './pages/adicionarRacks';
 function App() {
   return (
     <div className="min-h-screen bg-[#f5f7fa] flex">
@@ -29,6 +30,10 @@ function App() {
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/adicionarPonto" element={<AdicionarPonto />} />
+          <Route path="/configuracoes" element={<Configuracoes />} />
+          <Route path="/configuracoes/adicionar-local" element={<AdicionarLocal />} />
+          <Route path="/configuracoes/adicionar-rack" element={<AdicionarRacks />} />
+
         </Routes>
       </main>
 
