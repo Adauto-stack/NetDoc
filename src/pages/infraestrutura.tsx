@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import {
   Card,
   CardHeader,
@@ -6,10 +5,9 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
-import { locais } from "@/components/locaisdata";
-import { racksAdmin } from "@/components/racksadmindata";
+import BotaoAdicionar from "../components/botaoadicionar";
+import { locais } from "../components/locaisdata";
+import { racksAdmin } from "../components/racksadmindata";
 
 function nomeDoLocal(localId: string) {
   return locais.find((local) => local.id === localId)?.nome ?? "—";
@@ -25,12 +23,7 @@ function Infraestrutura() {
             <CardTitle>Locais</CardTitle>
             <CardDescription>Ambientes da escola por onde a rede passa</CardDescription>
           </div>
-          <Button asChild>
-            <Link to="/configuracoes/adicionar-local">
-              <Plus size={16} className="mr-2" />
-              Adicionar local
-            </Link>
-          </Button>
+          <BotaoAdicionar to="/configuracoes/adicionar-local" label="Adicionar local" />
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">
@@ -62,12 +55,7 @@ function Infraestrutura() {
             <CardTitle>Racks</CardTitle>
             <CardDescription>Racks físicos instalados na escola</CardDescription>
           </div>
-          <Button asChild>
-            <Link to="/configuracoes/adicionar-rack">
-              <Plus size={16} className="mr-2" />
-              Adicionar rack
-            </Link>
-          </Button>
+          <BotaoAdicionar to="/configuracoes/adicionar-rack" label="Adicionar rack" />
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">

@@ -1,118 +1,80 @@
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard } from 'lucide-react';
-import { Network } from 'lucide-react';
-import { Rows3 } from 'lucide-react';
-import { Router } from 'lucide-react';
-import { StretchHorizontal } from 'lucide-react';
-import { BookCheck } from 'lucide-react';
-import { Tags } from 'lucide-react';
-import { FileChartColumnIncreasing } from 'lucide-react';
-import { Settings } from 'lucide-react';
-interface SidebarProps {
-  open: boolean;
-  onToggle: () => void;
+import {
+  Cable,
+  LayoutDashboard,
+  Network,
+  Rows3,
+  Router,
+  StretchHorizontal,
+  BookCheck,
+  Tags,
+  FileChartColumnIncreasing,
+  Settings,
+} from "lucide-react";
+import SidebarLink, { type ItemDeMenu } from "./sidebarlink";
+
+const menuPrincipal: ItemDeMenu[] = [
+  { name: "Dashboard", icon: LayoutDashboard, path: "/" },
+  { name: "Pontos de Rede", icon: Network, path: "/pontos-de-rede" },
+  { name: "Patch Panels", icon: Rows3, path: "/patch-panels" },
+  { name: "Switches", icon: Router, path: "/switches" },
+  { name: "Racks", icon: StretchHorizontal, path: "/racks" },
+  { name: "Testes de Certificação", icon: BookCheck, path: "/testes-de-certificacao" },
+  { name: "Etiquetas", icon: Tags, path: "/etiquetas" },
+  { name: "Relatórios", icon: FileChartColumnIncreasing, path: "/relatorios" },
+];
+
+const menuSistema: ItemDeMenu[] = [
+  { name: "Configurações", icon: Settings, path: "/configuracoes" },
+];
+
+function TituloDeSecao({ texto }: { texto: string }) {
+  return (
+    <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+      {texto}
+    </p>
+  );
 }
 
-function SideBar(_props: SidebarProps) {
-  const menuItems = [
-    {
-      name: "Dashboard",
-      icon: LayoutDashboard,
-      path: "/",
-    },
-    {
-      name: "Pontos de Rede",
-      icon: Network,
-      path: "/pontos-de-rede",
-    },
-    {
-      name: "Patch Panels",
-      icon: Rows3,
-      path: "/patch-panels",
-    },
-    {
-      name: "Switches",
-      icon: Router,
-      path: "/switches",
-    },
-    {
-      name: "Racks",
-      icon: StretchHorizontal,
-      path: "/racks",
-    },
-    {
-      name: "Testes de Certificação",
-      icon: BookCheck,
-      path: "/testes-de-certificacao",
-    },
-    {
-      name: "Etiquetas",
-      icon: Tags,
-      path: "/etiquetas",
-    },
-    {
-      name: "Relatórios",
-      icon: FileChartColumnIncreasing,
-      path: "/relatorios",
-    },
-    {
-      name: "Configurações",
-      icon: Settings,
-      path: "/configuracoes",
-    }
-  ];
-
+function SideBar() {
   return (
-    <aside className="w-60 min-h-screen bg-[#111f38] text-white flex flex-col shrink-0">
-      {/* Logo e botão de fechar alinhados ao centro verticalmente */}
-      <div className="p-5 border-b border-white/10 flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold leading-tight">
-            NetDocs
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            E.E.E.P Rita Aguiar Barbosa
-          </p>
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-[#111f38] text-white">
+      {/* Marca */}
+      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-950/50">
+          <Cable size={20} strokeWidth={2} />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-base font-semibold leading-tight">NetDocs</h1>
+          <p className="truncate text-xs text-slate-400">E.E.E.P Rita Aguiar Barbosa</p>
         </div>
       </div>
 
-      {/* Menu de navegação */}
-      <nav className="p-3 space-y-1">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
+      {/* Navegação */}
+      <nav className="flex-1 space-y-6 overflow-y-auto p-3 pt-5">
+        <div>
+          <TituloDeSecao texto="Menu" />
+          <div className="space-y-1">
+            {menuPrincipal.map((item) => (
+              <SidebarLink key={item.path} {...item} />
+            ))}
+          </div>
+        </div>
 
-          return (
-            <NavLink
-              key={item.name}
-              to={item.path}
-              end={item.path === "/"}
-              className={({ isActive }) =>
-                `
-                w-full
-                flex
-                items-center
-                gap-3
-                px-3
-                py-2.5
-                rounded-lg
-                text-sm
-                transition-colors
-                ${isActive
-                  ? "bg-white/10 text-white font-medium"
-                  : "text-slate-300 hover:bg-white/5 hover:text-white"
-                }
-              `
-              }
-            >
-              <Icon size={17} strokeWidth={1.8} />
-
-              <span>
-                {item.name}
-              </span>
-            </NavLink>
-          );
-        })}
+        <div>
+          <TituloDeSecao texto="Administração" />
+          <div className="space-y-1">
+            {menuSistema.map((item) => (
+              <SidebarLink key={item.path} {...item} />
+            ))}
+          </div>
+        </div>
       </nav>
+
+      {/* Rodapé */}
+      <div className="border-t border-white/10 px-5 py-4 text-xs text-slate-500">
+        <p>NetDocs v0.1</p>
+        <p className="mt-0.5">Norma TIA-568.2-D</p>
+      </div>
     </aside>
   );
 }

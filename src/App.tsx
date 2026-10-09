@@ -12,6 +12,11 @@ import Configuracoes from './pages/Configuracoes';
 import AdicionarPonto from './pages/adicionarPonto';
 import AdicionarLocal from './pages/adicionarLocal';
 import AdicionarRacks from './pages/adicionarRacks';
+import AdicionarSwitch from './pages/adicionarSwitch';
+import AdicionarPatch from './pages/adicionarPatch';
+import AdicionarTeste from './pages/adicionarTeste';
+
+
 function App() {
   return (
     <div className="min-h-screen bg-[#f5f7fa] flex">
@@ -33,6 +38,10 @@ function App() {
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/configuracoes/adicionar-local" element={<AdicionarLocal />} />
           <Route path="/configuracoes/adicionar-rack" element={<AdicionarRacks />} />
+          <Route path="/configuracoes/adicionar-switch" element={<AdicionarSwitch />} />
+          <Route path="/configuracoes/adicionar-patch-panel" element={<AdicionarPatch />} />
+          <Route path="/configuracoes/adicionar-ponto" element={<AdicionarPonto />} />
+          <Route path="/configuracoes/adicionar-teste" element={<AdicionarTeste />} />
 
         </Routes>
       </main>

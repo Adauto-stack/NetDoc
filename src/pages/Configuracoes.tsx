@@ -1,27 +1,29 @@
+import { useLocation } from "react-router-dom";
+import { Building2, Server, Network, ClipboardCheck } from "lucide-react";
 import Layout from "../components/layout";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsContent } from "@/components/ui/tabs";
+import AbaConfiguracao from "../components/abaconfiguracao";
 import Infraestrutura from "./infraestrutura";
 import Equipamentos from "./equipamentos";
 import Rede from "./rede";
 import Qualidade from "./qualidade";
 
 function Configuracoes() {
+  // Os formulários voltam pra cá indicando qual aba abrir (ex: "equipamentos")
+  const location = useLocation();
+  const abaInicial = location.state?.aba ?? "infraestrutura";
+
   return (
     <div>
       <Layout Titulo="Configurações" descricao="Painel do técnico de rede" />
 
       <div className="p-5">
-        <Tabs defaultValue="infraestrutura">
-          <TabsList>
-            <TabsTrigger value="infraestrutura">Infraestrutura</TabsTrigger>
-            <TabsTrigger value="equipamentos">Equipamentos</TabsTrigger>
-            <TabsTrigger value="rede">Rede</TabsTrigger>
-            <TabsTrigger value="qualidade">Qualidade</TabsTrigger>
+        <Tabs defaultValue={abaInicial}>
+          <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b bg-transparent p-0">
+            <AbaConfiguracao value="infraestrutura" label="Infraestrutura" icon={Building2} />
+            <AbaConfiguracao value="equipamentos" label="Equipamentos" icon={Server} />
+            <AbaConfiguracao value="rede" label="Rede" icon={Network} />
+            <AbaConfiguracao value="qualidade" label="Qualidade" icon={ClipboardCheck} />
           </TabsList>
 
           <TabsContent value="infraestrutura" className="mt-6">
