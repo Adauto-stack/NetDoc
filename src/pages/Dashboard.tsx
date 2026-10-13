@@ -1,16 +1,4 @@
-import { Button } from "../components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Input } from "../components/ui/input"
-import { Label } from "../components/ui/label"
-import SearchBar  from "@/components/searchbar";
+
 import { Network } from 'lucide-react';
 import  CardInfo from "../components/cardinf";
 import { PlugZap } from 'lucide-react';

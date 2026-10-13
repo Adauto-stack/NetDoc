@@ -1,7 +1,5 @@
 
 import { Card } from "@/components/ui/card";
-import { CirclePlus } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 interface CardConfiProps {
   tittle: string;
   description: string;
