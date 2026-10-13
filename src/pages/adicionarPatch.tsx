@@ -76,7 +76,7 @@ function AdicionarPatch() {
                 <Select
                   value={rackId}
                   onValueChange={(valor) => {
-                    setRackId(valor);
+                    setRackId(valor ?? "");
                     setErroRack("");
                   }}
                 >
@@ -123,7 +123,7 @@ function AdicionarPatch() {
                   <Select
                     value={categoria}
                     onValueChange={(valor) => {
-                      setCategoria(valor);
+                      setCategoria(valor ?? "");
                       setErroCategoria("");
                     }}
                   >

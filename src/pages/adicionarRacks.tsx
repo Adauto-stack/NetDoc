@@ -57,7 +57,7 @@ function AdicionarRacks() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="local">Local</Label>
-                <Select value={localId} onValueChange={setLocalId}>
+                <Select value={localId} onValueChange={(valor) => setLocalId(valor ?? "")}>
                   <SelectTrigger id="local">
                     <SelectValue placeholder="Selecione um local" />
                   </SelectTrigger>

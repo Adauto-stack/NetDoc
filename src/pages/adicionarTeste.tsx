@@ -146,7 +146,7 @@ function AdicionarTeste() {
                 <Select
                   value={pontoId}
                   onValueChange={(valor) => {
-                    setPontoId(valor);
+                    setPontoId(valor ?? "");
                     limparErro("ponto");
                   }}
                 >
@@ -169,7 +169,7 @@ function AdicionarTeste() {
                 <Select
                   value={norma}
                   onValueChange={(valor) => {
-                    setNorma(valor);
+                    setNorma(valor ?? "");
                     limparErro("norma");
                   }}
                 >

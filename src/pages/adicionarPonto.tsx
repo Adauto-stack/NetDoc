@@ -165,7 +165,7 @@ function AdicionarPonto() {
                   <Select
                     value={patchPanelId}
                     onValueChange={(valor) => {
-                      setPatchPanelId(valor);
+                      setPatchPanelId(valor ?? "");
                       limparErro("patchPanel");
                       limparErro("portaPP");
 
@@ -212,7 +212,7 @@ function AdicionarPonto() {
                   <Select
                     value={switchId}
                     onValueChange={(valor) => {
-                      setSwitchId(valor);
+                      setSwitchId(valor ?? "");
                       limparErro("sw");
                       limparErro("portaSW");
                     }}
@@ -255,7 +255,7 @@ function AdicionarPonto() {
                   <Select
                     value={categoria}
                     onValueChange={(valor) => {
-                      setCategoria(valor);
+                      setCategoria(valor ?? "");
                       limparErro("categoria");
                     }}
                   >

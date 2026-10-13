@@ -92,7 +92,7 @@ function AdicionarSwitch() {
                 <Select
                   value={rackId}
                   onValueChange={(valor) => {
-                    setRackId(valor);
+                    setRackId(valor ?? "");
                     setErroRack("");
                   }}
                 >

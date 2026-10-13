@@ -1,0 +1,158 @@
+-- ============================================================
+-- NetDocs - esquema do banco de dados (PostgreSQL / Supabase)
+-- Ordem de criação (respeita as dependências):
+--   locais -> racks -> switches / patch_panels -> pontos_rede
+--   -> testes_certificacao
+-- ============================================================
+
+-- (Somente em desenvolvimento) Para recomeçar do zero, descomente:
+-- drop table if exists testes_certificacao, pontos_rede, patch_panels,
+--                      switches, racks, locais cascade;
+-- drop function if exists validar_portas_ponto();
+
+-- ------------------------------------------------------------
+-- LOCAIS: ambientes da escola por onde a rede passa
+-- ------------------------------------------------------------
+create table locais (
+  id         bigint generated always as identity primary key,
+  nome       text not null,
+  bloco      text not null,
+  descricao  text,
+  criado_em  timestamptz not null default now(),
+  constraint locais_nome_bloco_unico unique (nome, bloco)
+);
+
+-- ------------------------------------------------------------
+-- RACKS (ocupação e nº de equipamentos são calculados, não guardados)
+-- ------------------------------------------------------------
+create table racks (
+  id           bigint generated always as identity primary key,
+  nome         text not null unique,
+  local_id     bigint not null references locais(id) on delete restrict,
+  tamanho_u    integer not null check (tamanho_u > 0),
+  temperatura  numeric(4,1),
+  criado_em    timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- SWITCHES
+-- ------------------------------------------------------------
+create table switches (
+  id            bigint generated always as identity primary key,
+  nome          text not null unique,
+  modelo        text not null,
+  rack_id       bigint not null references racks(id) on delete restrict,
+  local_id      bigint not null references locais(id) on delete restrict,
+  ip            inet not null unique,
+  uplink        text not null,
+  portas_total  integer not null check (portas_total > 0),
+  status        text not null default 'Online'
+                check (status in ('Online', 'Manutenção', 'Offline')),
+  criado_em     timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- PATCH PANELS
+-- ------------------------------------------------------------
+create table patch_panels (
+  id            bigint generated always as identity primary key,
+  nome          text not null unique,
+  rack_id       bigint not null references racks(id) on delete restrict,
+  local_id      bigint not null references locais(id) on delete restrict,
+  portas_total  integer not null check (portas_total > 0),
+  categoria     text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
+  criado_em     timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- PONTOS DE REDE
+-- Uma porta de patch panel / switch só pode ser usada por um ponto.
+-- ------------------------------------------------------------
+create table pontos_rede (
+  id              bigint generated always as identity primary key,
+  nome            text not null unique,
+  local_id        bigint not null references locais(id) on delete restrict,
+  patch_panel_id  bigint not null references patch_panels(id) on delete restrict,
+  porta_pp        integer not null check (porta_pp > 0),
+  switch_id       bigint not null references switches(id) on delete restrict,
+  porta_sw        integer not null check (porta_sw > 0),
+  categoria       text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
+  status          text not null default 'Ativo'
+                  check (status in ('Ativo', 'Inativo', 'Defeito', 'Reservado')),
+  criado_em       timestamptz not null default now(),
+  constraint pontos_porta_pp_unica unique (patch_panel_id, porta_pp),
+  constraint pontos_porta_sw_unica unique (switch_id, porta_sw)
+);
+
+-- A porta precisa existir no equipamento (um CHECK comum não enxerga outra
+-- tabela, por isso usamos um gatilho).
+create or replace function validar_portas_ponto()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  total_pp integer;
+  total_sw integer;
+begin
+  select portas_total into total_pp from patch_panels where id = new.patch_panel_id;
+  select portas_total into total_sw from switches where id = new.switch_id;
+
+  if new.porta_pp > total_pp then
+    raise exception 'A porta % não existe: o patch panel tem apenas % portas', new.porta_pp, total_pp;
+  end if;
+
+  if new.porta_sw > total_sw then
+    raise exception 'A porta % não existe: o switch tem apenas % portas', new.porta_sw, total_sw;
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger trg_validar_portas_ponto
+before insert or update on pontos_rede
+for each row execute function validar_portas_ponto();
+
+-- ------------------------------------------------------------
+-- TESTES DE CERTIFICAÇÃO (laudos)
+-- A regra "data não pode ser futura" fica na API (CHECK com current_date
+-- causa problemas em backup/restauração).
+-- ------------------------------------------------------------
+create table testes_certificacao (
+  id            bigint generated always as identity primary key,
+  laudo         text not null unique,
+  ponto_id      bigint not null references pontos_rede(id) on delete restrict,
+  norma         text not null
+                check (norma in ('TIA-568.2-D', 'ISO 11801 Cat6', 'ISO 11801 Cat6A')),
+  next_db       numeric(5,1) not null check (next_db > 0),
+  atenuacao_db  numeric(5,1) not null check (atenuacao_db > 0),
+  data_teste    date not null,
+  tecnico       text not null,
+  resultado     text not null check (resultado in ('PASS', 'FAIL')),
+  criado_em     timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- ÍNDICES nas chaves estrangeiras (o Postgres não cria sozinho).
+-- As FKs de pontos_rede para patch panel e switch já são cobertas
+-- pelas restrições UNIQUE acima.
+-- ------------------------------------------------------------
+create index idx_racks_local           on racks (local_id);
+create index idx_switches_rack         on switches (rack_id);
+create index idx_switches_local        on switches (local_id);
+create index idx_patch_panels_rack     on patch_panels (rack_id);
+create index idx_patch_panels_local    on patch_panels (local_id);
+create index idx_pontos_rede_local     on pontos_rede (local_id);
+create index idx_testes_ponto          on testes_certificacao (ponto_id);
+
+-- ------------------------------------------------------------
+-- SEGURANÇA: RLS ligado e SEM políticas = a API pública do Supabase
+-- não enxerga nada. Só o nosso backend (conexão direta) acessa os dados.
+-- ------------------------------------------------------------
+alter table locais               enable row level security;
+alter table racks                enable row level security;
+alter table switches             enable row level security;
+alter table patch_panels         enable row level security;
+alter table pontos_rede          enable row level security;
+alter table testes_certificacao  enable row level security;
