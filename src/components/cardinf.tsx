@@ -7,6 +7,7 @@ interface CardInfoProps {
   tittle: string;
   number: string | number;
   info: string;
+  responsivo?: boolean;
 }
 
 function CardInfo({
@@ -14,10 +15,11 @@ function CardInfo({
   tittle,
   number,
   info,
+  responsivo = false,
 }: CardInfoProps) {
   return (
     <div>
-      <Card className="relative m-5 h-37 w-96">
+      <Card className={responsivo ? "relative m-0 h-37 w-full min-w-0" : "relative m-5 h-37 w-96"}>
         <h3 className="ml-4 mt-0 p-1 font-sans text-2xl font-bold text-muted-foreground">
           {tittle}
         </h3>

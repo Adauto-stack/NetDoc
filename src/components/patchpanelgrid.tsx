@@ -3,7 +3,7 @@ import { patchPanels } from "./patchpaneldata";
 
 function PatchPanelGrid() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-5">
+    <div className="grid w-full grid-cols-1 gap-4 px-2 py-4 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
       {patchPanels.map((pp) => (
         <PatchPanelCard key={pp.id} {...pp} />
       ))}

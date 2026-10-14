@@ -35,11 +35,11 @@ function TituloDeSecao({ texto }: { texto: string }) {
   );
 }
 
-function SideBar() {
-  return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-[#111f38] text-white">
+function SideBar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const renderContent = () => (
+    <>
       {/* Marca */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+      <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-5">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-950/50">
           <Cable size={20} strokeWidth={2} />
         </div>
@@ -49,13 +49,13 @@ function SideBar() {
         </div>
       </div>
 
-      {/* Navegação */}
-      <nav className="flex-1 space-y-6 overflow-y-auto p-3 pt-5">
+      {/* Navegação (rola sozinha se a tela for baixa) */}
+      <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto p-3 pt-5">
         <div>
           <TituloDeSecao texto="Menu" />
           <div className="space-y-1">
             {menuPrincipal.map((item) => (
-              <SidebarLink key={item.path} {...item} />
+              <SidebarLink key={item.path} {...item} onClick={onClose} />
             ))}
           </div>
         </div>
@@ -64,18 +64,46 @@ function SideBar() {
           <TituloDeSecao texto="Administração" />
           <div className="space-y-1">
             {menuSistema.map((item) => (
-              <SidebarLink key={item.path} {...item} />
+              <SidebarLink key={item.path} {...item} onClick={onClose} />
             ))}
           </div>
         </div>
       </nav>
 
       {/* Rodapé */}
-      <div className="border-t border-white/10 px-5 py-4 text-xs text-slate-500">
+      <div className="shrink-0 border-t border-white/10 px-5 py-4 text-xs text-slate-500">
         <p>NetDocs v0.1</p>
         <p className="mt-0.5">Norma TIA-568.2-D</p>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop: sem sticky e sem altura própria. Ela é filha do container
+          h-screen do App, então estica de ponta a ponta sozinha. */}
+      <aside className="hidden w-64 shrink-0 flex-col bg-[#111f38] text-white md:flex">
+        {renderContent()}
+      </aside>
+
+      {/* Mobile: fundo escurecido que fecha o menu ao clicar fora */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile: menu deslizante */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#111f38] text-white transition-transform duration-200 md:hidden ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {renderContent()}
+      </aside>
+    </>
   );
 }
 

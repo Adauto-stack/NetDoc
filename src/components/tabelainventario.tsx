@@ -57,52 +57,54 @@ function corDoTexto(status: string) {
 
 function TabelaInventario() {
   return (
-    <Card className="p-6 m-5">
-      <CardHeader className="p-0 mb-4">
+    <Card className="w-full p-4 sm:p-6">
+      <CardHeader className="mb-4 p-0">
         <CardTitle>Inventário de pontos de rede</CardTitle>
         <CardDescription>Mapeamento ponto → patch panel → switch</CardDescription>
       </CardHeader>
 
-      <CardContent className="p-0 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground uppercase border-b">
-              <th className="py-3 pr-4 font-medium">ID</th>
-              <th className="py-3 pr-4 font-medium">Localização</th>
-              <th className="py-3 pr-4 font-medium">Patch Panel</th>
-              <th className="py-3 pr-4 font-medium">Porta PP</th>
-              <th className="py-3 pr-4 font-medium">Switch</th>
-              <th className="py-3 pr-4 font-medium">Porta SW</th>
-              <th className="py-3 pr-4 font-medium">Categoria</th>
-              <th className="py-3 pr-4 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pontos.map((ponto) => (
-              <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
-                <td className="py-3 pr-4">
-                  <span className="text-blue-600 font-medium">{ponto.id}</span>
-                </td>
-                <td className="py-3 pr-4">{ponto.local}</td>
-                <td className="py-3 pr-4">{ponto.pp}</td>
-                <td className="py-3 pr-4">{ponto.portaPP}</td>
-                <td className="py-3 pr-4">{ponto.sw}</td>
-                <td className="py-3 pr-4">{ponto.portaSW}</td>
-                <td className="py-3 pr-4">
-                  <span className="bg-slate-100 text-slate-700 text-xs font-medium px-2 py-1 rounded-md">
-                    {ponto.categoria}
-                  </span>
-                </td>
-                <td className="py-3 pr-4">
-                  <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${corDoTexto(ponto.status)}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${corDoStatus(ponto.status)}`} />
-                    {ponto.status}
-                  </span>
-                </td>
+      <CardContent className="p-0">
+        <div className="w-full overflow-x-auto">
+          <table className="min-w-[760px] w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                <th className="py-3 pr-4 font-medium">ID</th>
+                <th className="py-3 pr-4 font-medium">Localização</th>
+                <th className="py-3 pr-4 font-medium">Patch Panel</th>
+                <th className="py-3 pr-4 font-medium">Porta PP</th>
+                <th className="py-3 pr-4 font-medium">Switch</th>
+                <th className="py-3 pr-4 font-medium">Porta SW</th>
+                <th className="py-3 pr-4 font-medium">Categoria</th>
+                <th className="py-3 pr-4 font-medium">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {pontos.map((ponto) => (
+                <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="py-3 pr-4">
+                    <span className="font-medium text-blue-600">{ponto.id}</span>
+                  </td>
+                  <td className="py-3 pr-4">{ponto.local}</td>
+                  <td className="py-3 pr-4">{ponto.pp}</td>
+                  <td className="py-3 pr-4">{ponto.portaPP}</td>
+                  <td className="py-3 pr-4">{ponto.sw}</td>
+                  <td className="py-3 pr-4">{ponto.portaSW}</td>
+                  <td className="py-3 pr-4">
+                    <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                      {ponto.categoria}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${corDoTexto(ponto.status)}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${corDoStatus(ponto.status)}`} />
+                      {ponto.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </CardContent>
     </Card>
   );

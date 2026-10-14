@@ -7,11 +7,16 @@ export interface ItemDeMenu {
   path: string;
 }
 
-function SidebarLink({ name, icon: Icon, path }: ItemDeMenu) {
+interface SidebarLinkProps extends ItemDeMenu {
+  onClick?: () => void; // usado no mobile para fechar o menu ao navegar
+}
+
+function SidebarLink({ name, icon: Icon, path, onClick }: SidebarLinkProps) {
   return (
     <NavLink
       to={path}
       end={path === "/"}
+      onClick={onClick}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
           isActive
