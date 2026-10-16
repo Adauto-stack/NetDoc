@@ -91,7 +91,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
               <Select
                 value={rackId}
                 onValueChange={(valor) => {
-                  setRackId(valor);
+                  setRackId(valor ?? "");
                   limpar("rackId");
                 }}
               >
@@ -119,7 +119,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
               <Select
                 value={categoria}
                 onValueChange={(valor) => {
-                  setCategoria(valor);
+                  setCategoria(valor ?? "");
                   limpar("categoria");
                 }}
               >
