@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/select";
 import LocalCombobox from "../components/localcombobox";
 import { encontrarLocal } from "../components/localutils";
-import { patchPanelsAdmin } from "../components/patchpanelsadmindata";
-import { switchesAdmin } from "../components/switchesadmindata";
+import { useEquipamentos } from "../components/equipamentoscontexto";
 import { pontosAdmin, proximoIdDePonto } from "../components/pontosadmindata";
 import type { Status } from "../components/statusbadge";
 
@@ -31,6 +30,8 @@ function MensagemErro({ texto }: { texto?: string }) {
 
 function AdicionarPonto() {
   const navigate = useNavigate();
+  // Listas ao vivo do cadastro (inclui o que o técnico cadastrou em Equipamentos)
+  const { switches: switchesAdmin, patchPanels: patchPanelsAdmin } = useEquipamentos();
 
   const [id, setId] = useState(proximoIdDePonto());
   const [local, setLocal] = useState("");
@@ -165,7 +166,7 @@ function AdicionarPonto() {
                   <Select
                     value={patchPanelId}
                     onValueChange={(valor) => {
-                      setPatchPanelId(valor ?? "");
+                      setPatchPanelId(valor);
                       limparErro("patchPanel");
                       limparErro("portaPP");
 
@@ -212,7 +213,7 @@ function AdicionarPonto() {
                   <Select
                     value={switchId}
                     onValueChange={(valor) => {
-                      setSwitchId(valor ?? "");
+                      setSwitchId(valor);
                       limparErro("sw");
                       limparErro("portaSW");
                     }}
@@ -255,7 +256,7 @@ function AdicionarPonto() {
                   <Select
                     value={categoria}
                     onValueChange={(valor) => {
-                      setCategoria(valor ?? "");
+                      setCategoria(valor);
                       limparErro("categoria");
                     }}
                   >

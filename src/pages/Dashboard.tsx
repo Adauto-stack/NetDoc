@@ -1,6 +1,5 @@
 import {
   Network,
-  PlugZap,
   Router,
   StretchHorizontal,
   CircleCheck,
@@ -30,14 +29,6 @@ function Dashboard() {
           tittle="Pontos de Rede"
           number={96}
           info="Informações sobre os pontos de rede"
-        />
-
-        <CardInfo
-          responsivo
-          icon={<PlugZap size={24} />}
-          tittle="Pontos de Energia"
-          number={96}
-          info="Informações sobre os pontos de energia"
         />
 
         <CardInfo
