@@ -1,14 +1,14 @@
 import { Card } from "@/components/ui/card";
-import type { PatchPanel } from "./patchpaneldata";
+import type { PatchPanelView } from "./inventarioviews";
 import { calcularPercentual, corDaBarra } from "./patchpanelutils";
 
-function PatchPanelCard({ id, rack, local, portasUsadas, portasTotal, categoria }: PatchPanel) {
+function PatchPanelCard({ nome, rack, local, portasUsadas, portasTotal, categoria }: PatchPanelView) {
   const percentual = calcularPercentual(portasUsadas, portasTotal);
 
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-blue-600 font-semibold text-lg">{id}</span>
+        <span className="text-blue-600 font-semibold text-lg">{nome}</span>
         <span className="bg-slate-100 text-slate-600 text-xs font-medium px-2 py-1 rounded-md">
           {rack}
         </span>
@@ -19,7 +19,7 @@ function PatchPanelCard({ id, rack, local, portasUsadas, portasTotal, categoria 
       <div className="flex items-end justify-between mb-2">
         <div>
           <span className="text-2xl font-bold">{portasUsadas}</span>
-          <span className="text-sm text-muted-foreground"> / {portasTotal} portas</span>
+          <span className="text-sm text-muted-foreground"> / {portasTotal} portas documentadas</span>
         </div>
         <span className="bg-slate-100 text-slate-700 text-xs font-medium px-2 py-1 rounded-md">
           {categoria}

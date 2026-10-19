@@ -1,4 +1,4 @@
-import { pontosAdmin, type PontoAdmin } from "./pontosadmindata";
+import type { PontoAdmin } from "./pontosadmindata";
 import { racksAdmin } from "./racksadmindata";
 import { testesAdmin, type TesteAdmin } from "./testesadmindata";
 import { nomeDoLocal } from "./localutils";
@@ -9,20 +9,29 @@ export function localDoRack(rackId: string) {
   return rack ? nomeDoLocal(rack.localId) : "—";
 }
 
-// Mapa "número da porta -> ponto de rede documentado nela", para o switch
-export function pontosPorPortaDoSwitch(switchId: string): Map<number, PontoAdmin> {
+// Mapa "número da porta -> ponto de rede documentado nela", para o switch.
+// ignorarPontoId: usado ao editar um ponto, para a porta dele mesmo não contar como ocupada.
+export function pontosPorPortaDoSwitch(
+  pontos: PontoAdmin[],
+  switchId: string,
+  ignorarPontoId?: string
+): Map<number, PontoAdmin> {
   const mapa = new Map<number, PontoAdmin>();
-  for (const ponto of pontosAdmin) {
-    if (ponto.switchId === switchId) mapa.set(ponto.portaSW, ponto);
+  for (const ponto of pontos) {
+    if (ponto.switchId === switchId && ponto.id !== ignorarPontoId) mapa.set(ponto.portaSW, ponto);
   }
   return mapa;
 }
 
 // Mesmo mapa, para o patch panel
-export function pontosPorPortaDoPatchPanel(patchPanelId: string): Map<number, PontoAdmin> {
+export function pontosPorPortaDoPatchPanel(
+  pontos: PontoAdmin[],
+  patchPanelId: string,
+  ignorarPontoId?: string
+): Map<number, PontoAdmin> {
   const mapa = new Map<number, PontoAdmin>();
-  for (const ponto of pontosAdmin) {
-    if (ponto.patchPanelId === patchPanelId) mapa.set(ponto.portaPP, ponto);
+  for (const ponto of pontos) {
+    if (ponto.patchPanelId === patchPanelId && ponto.id !== ignorarPontoId) mapa.set(ponto.portaPP, ponto);
   }
   return mapa;
 }
@@ -45,4 +54,8 @@ export function ultimoTeste(pontoId: string): TesteAdmin | undefined {
   return testesAdmin
     .filter((teste) => teste.pontoId === pontoId)
     .sort((a, b) => b.data.localeCompare(a.data))[0];
+}
+
+export function quantidadeDeTestes(pontoId: string) {
+  return testesAdmin.filter((teste) => teste.pontoId === pontoId).length;
 }

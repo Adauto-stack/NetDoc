@@ -12,14 +12,14 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { pontosAdmin } from "../components/pontosadmindata";
+import { useEquipamentos } from "../components/equipamentoscontexto";
 import { nomeDoLocal } from "../components/localutils";
 import {
   testesAdmin,
   normasDisponiveis,
   proximoIdDeTeste,
   tecnicosConhecidos,
-} from "@/components/testesadmindata";
+} from "../components/testesadmindata";
 import type { Resultado } from "../components/resultadobadge";
 
 type Erros = Record<string, string>;
@@ -39,6 +39,7 @@ function hojeIso() {
 
 function AdicionarTeste() {
   const navigate = useNavigate();
+  const { pontos } = useEquipamentos();
 
   const [id, setId] = useState(proximoIdDeTeste());
   const [pontoId, setPontoId] = useState("");
@@ -154,7 +155,7 @@ function AdicionarTeste() {
                     <SelectValue placeholder="Selecione um ponto" />
                   </SelectTrigger>
                   <SelectContent>
-                    {pontosAdmin.map((ponto) => (
+                    {pontos.map((ponto) => (
                       <SelectItem key={ponto.id} value={ponto.id}>
                         {ponto.id} - {nomeDoLocal(ponto.localId)}
                       </SelectItem>

@@ -1,10 +1,13 @@
+import { locais } from "./locaisdata";
 import { racksAdmin } from "./racksadmindata";
+import { STATUS_DE_PONTO, type PontoAdmin } from "./pontosadmindata";
 import type { SwitchAdmin, DadosSwitch } from "./switchesadmindata";
 import type { PatchPanelAdmin, DadosPatchPanel } from "./patchpanelsadmindata";
 import {
   erroDeReducao,
   pontosPorPortaDoPatchPanel,
   pontosPorPortaDoSwitch,
+  quantidadeDeTestes,
 } from "./equipamentoshelpers";
 
 // Faixa aceita de portas por equipamento (o banco tem a mesma regra em um CHECK)
@@ -13,13 +16,22 @@ export const PORTAS_MAX = 96;
 
 export type Erros = Record<string, string>;
 export type Resultado = { ok: true } | { ok: false; erros: Erros };
+export type ModoDeSalvar = "criar" | "editar";
 
 export const sucesso: Resultado = { ok: true };
 export const falha = (erros: Erros): Resultado => ({ ok: false, erros });
 
 export const CATEGORIAS = ["Cat5e", "Cat6", "Cat6A"];
 
+// Tudo o que as regras precisam consultar (no backend isso virá do banco)
+export interface Inventario {
+  pontos: PontoAdmin[];
+  switches: SwitchAdmin[];
+  patchPanels: PatchPanelAdmin[];
+}
+
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const CODIGO_DE_PONTO = /^[A-Za-z0-9._-]+$/;
 
 export function ipValido(ip: string) {
   return IPV4.test(ip.trim());
@@ -36,11 +48,14 @@ export function validarFaixaDePortas(total: number): string | null {
   return null;
 }
 
+// ---------------------------------------------------------------- switches
+
 // idAtual = id do equipamento que está sendo editado (undefined ao cadastrar)
 export function validarSwitch(
   dados: DadosSwitch,
   idAtual: string | undefined,
-  existentes: SwitchAdmin[]
+  existentes: SwitchAdmin[],
+  pontos: PontoAdmin[]
 ): Erros {
   const erros: Erros = {};
   const outros = existentes.filter((s) => s.id !== idAtual);
@@ -60,17 +75,20 @@ export function validarSwitch(
   const erroFaixa = validarFaixaDePortas(dados.portasTotal);
   if (erroFaixa) erros.portasTotal = erroFaixa;
   else if (idAtual) {
-    const erroReducao = erroDeReducao(dados.portasTotal, pontosPorPortaDoSwitch(idAtual));
+    const erroReducao = erroDeReducao(dados.portasTotal, pontosPorPortaDoSwitch(pontos, idAtual));
     if (erroReducao) erros.portasTotal = erroReducao;
   }
 
   return erros;
 }
 
+// ------------------------------------------------------------ patch panels
+
 export function validarPatchPanel(
   dados: DadosPatchPanel,
   idAtual: string | undefined,
-  existentes: PatchPanelAdmin[]
+  existentes: PatchPanelAdmin[],
+  pontos: PontoAdmin[]
 ): Erros {
   const erros: Erros = {};
   const outros = existentes.filter((p) => p.id !== idAtual);
@@ -85,24 +103,89 @@ export function validarPatchPanel(
   const erroFaixa = validarFaixaDePortas(dados.portasTotal);
   if (erroFaixa) erros.portasTotal = erroFaixa;
   else if (idAtual) {
-    const erroReducao = erroDeReducao(dados.portasTotal, pontosPorPortaDoPatchPanel(idAtual));
+    const erroReducao = erroDeReducao(dados.portasTotal, pontosPorPortaDoPatchPanel(pontos, idAtual));
     if (erroReducao) erros.portasTotal = erroReducao;
   }
 
   return erros;
 }
 
-// Exclusão protegida: equipamento com pontos associados não pode ser removido
-export function erroAoExcluirSwitch(id: string): string | null {
-  const quantidade = pontosPorPortaDoSwitch(id).size;
+// ------------------------------------------------------------------ pontos
+
+function validarPortaEscolhida(
+  erros: Erros,
+  campo: string,
+  porta: number,
+  total: number,
+  ocupacao: Map<number, PontoAdmin>,
+  nomeEquipamento: string
+) {
+  if (!Number.isInteger(porta) || porta < 1) {
+    erros[campo] = `Escolha a porta do ${nomeEquipamento}.`;
+  } else if (porta > total) {
+    erros[campo] = `${nomeEquipamento} tem apenas ${total} portas.`;
+  } else {
+    const ocupante = ocupacao.get(porta);
+    if (ocupante) erros[campo] = `A porta ${porta} já está associada ao ponto ${ocupante.id}.`;
+  }
+}
+
+// Valida o ponto inteiro. As chaves do resultado (id, local, categoria, status,
+// switchId, portaSW, patchPanelId, portaPP) indicam em qual campo mostrar cada erro.
+export function validarPonto(dados: PontoAdmin, modo: ModoDeSalvar, inventario: Inventario): Erros {
+  const erros: Erros = {};
+  const codigo = dados.id.trim();
+
+  if (!codigo) erros.id = "Informe o código do ponto.";
+  else if (!CODIGO_DE_PONTO.test(codigo)) erros.id = "Use apenas letras, números, ponto, hífen e sublinhado (sem espaços).";
+  else if (modo === "criar" && inventario.pontos.some((p) => mesmoTexto(p.id, codigo))) {
+    erros.id = "Já existe um ponto com esse código.";
+  }
+
+  if (!locais.some((l) => l.id === dados.localId)) {
+    erros.local = "Local não cadastrado. Escolha um da lista ou cadastre o local antes.";
+  }
+  if (!CATEGORIAS.includes(dados.categoria)) erros.categoria = "Selecione a categoria do cabo.";
+  if (!STATUS_DE_PONTO.includes(dados.status)) erros.status = "Selecione o status.";
+
+  // A porta do próprio ponto (ao editar) não conta como ocupada
+  const sw = inventario.switches.find((s) => s.id === dados.switchId);
+  if (!sw) erros.switchId = "Selecione um switch.";
+  else {
+    validarPortaEscolhida(erros, "portaSW", dados.portaSW, sw.portasTotal,
+      pontosPorPortaDoSwitch(inventario.pontos, sw.id, codigo), "switch");
+  }
+
+  const pp = inventario.patchPanels.find((p) => p.id === dados.patchPanelId);
+  if (!pp) erros.patchPanelId = "Selecione um patch panel.";
+  else {
+    validarPortaEscolhida(erros, "portaPP", dados.portaPP, pp.portasTotal,
+      pontosPorPortaDoPatchPanel(inventario.pontos, pp.id, codigo), "patch panel");
+  }
+
+  return erros;
+}
+
+// -------------------------------------------------------- exclusões protegidas
+
+export function erroAoExcluirSwitch(id: string, pontos: PontoAdmin[]): string | null {
+  const quantidade = pontosPorPortaDoSwitch(pontos, id).size;
   return quantidade > 0
     ? `Não é possível excluir: há ${quantidade} ponto(s) de rede associado(s) a este switch.`
     : null;
 }
 
-export function erroAoExcluirPatchPanel(id: string): string | null {
-  const quantidade = pontosPorPortaDoPatchPanel(id).size;
+export function erroAoExcluirPatchPanel(id: string, pontos: PontoAdmin[]): string | null {
+  const quantidade = pontosPorPortaDoPatchPanel(pontos, id).size;
   return quantidade > 0
     ? `Não é possível excluir: há ${quantidade} ponto(s) de rede associado(s) a este patch panel.`
+    : null;
+}
+
+// O histórico de certificação precisa ser preservado (no banco, a FK dos laudos também impede)
+export function erroAoExcluirPonto(id: string): string | null {
+  const quantidade = quantidadeDeTestes(id);
+  return quantidade > 0
+    ? `Não é possível excluir: este ponto tem ${quantidade} laudo(s) de certificação, e o histórico precisa ser preservado.`
     : null;
 }

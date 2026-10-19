@@ -14,11 +14,12 @@ import type { SwitchStatus } from "./switchdata";
 import { racksAdmin } from "./racksadmindata";
 import type { DadosSwitch, SwitchAdmin } from "./switchesadmindata";
 import { validarFaixaDePortas, type Erros, type Resultado } from "./equipamentosregra";
-import { erroDeReducao, localDoRack, pontosPorPortaDoSwitch } from "@/components/equipamentoshelpers";
-import CampoPortas from "@/components/campoportas";
-import PainelPortas from "@/components/painelportas";
-import DetalhePorta from "@/components/detalheporta";
-import MensagemErro from "@/components/mensagemerro";
+import { erroDeReducao, localDoRack, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
+import CampoPortas from "./campoportas";
+import PainelPortas from "./painelportas";
+import DetalhePorta from "./detalheporta";
+import MensagemErro from "./mensagemerro";
+import { useEquipamentos } from "./equipamentoscontexto";
 
 const statusOpcoes: SwitchStatus[] = ["Online", "Manutenção", "Offline"];
 
@@ -30,6 +31,7 @@ interface FormSwitchProps {
 
 // Formulário + painel visual do switch. O painel mostra, ao vivo, a quantidade de portas digitada.
 function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
+  const { pontos } = useEquipamentos();
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [modelo, setModelo] = useState(inicial?.modelo ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
@@ -42,8 +44,8 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
   const [portaSelecionada, setPortaSelecionada] = useState<number | null>(null);
 
   const ocupacao = useMemo(
-    () => (inicial ? pontosPorPortaDoSwitch(inicial.id) : new Map()),
-    [inicial]
+    () => (inicial ? pontosPorPortaDoSwitch(pontos, inicial.id) : new Map()),
+    [inicial, pontos]
   );
 
   const total = portasTotal === "" ? NaN : Number(portasTotal);
@@ -110,7 +112,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
                   limpar("rackId");
                 }}
               >
-                <SelectTrigger id="rack">
+                <SelectTrigger className="w-full" id="rack">
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
@@ -173,7 +175,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
             <div className="space-y-1.5">
               <Label htmlFor="status">Status</Label>
               <Select value={status} onValueChange={(valor) => setStatus(valor as SwitchStatus)}>
-                <SelectTrigger id="status">
+                <SelectTrigger className="w-full" id="status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -187,7 +189,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
             </div>
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit">{inicial ? "Salvar alterações" : "Cadastrar switch"}</Button>
+              <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">{inicial ? "Salvar alterações" : "Cadastrar switch"}</Button>
               <Button type="button" variant="outline" onClick={aoCancelar}>
                 Cancelar
               </Button>

@@ -1,23 +1,28 @@
 import SearchBar from "./searchbar";
+import AlternarTema from "./alternartema";
 
 interface LayoutProps {
   Titulo: string;
   descricao: string;
 }
 
-// Cabeçalho padrão de todas as páginas: título + descrição à esquerda, busca à direita
+// Cabeçalho padrão de todas as páginas: título e descrição, busca e botão de tema.
+// Fica fixo no topo ao rolar (sticky), com leve transparência e desfoque.
 function Layout({ Titulo, descricao }: LayoutProps) {
   return (
-    <header className="w-full max-w-full overflow-x-hidden border-b bg-white px-3 py-4 sm:px-6">
-      <div className="flex w-full flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{Titulo}</h1>
+    <header className="sticky top-0 z-20 border-b bg-card/80 px-5 py-4 shadow-sm backdrop-blur-md">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="truncate text-2xl font-bold tracking-tight">{Titulo}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{descricao}</p>
         </div>
 
-        <div className="w-full md:w-auto md:max-w-xs">
+        {/* no celular a busca desce para a segunda linha; no desktop fica ao lado do título */}
+        <div className="order-last w-full md:order-none md:w-80 lg:w-96">
           <SearchBar />
         </div>
+
+        <AlternarTema />
       </div>
     </header>
   );

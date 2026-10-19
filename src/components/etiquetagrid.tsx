@@ -1,7 +1,14 @@
 import EtiquetaCard from "./etiquetacard";
-import { etiquetas } from "./etiquetadata";
+import { useInventario } from "./useinventario";
+import EstadoVazio from "./estadovazio";
 
 function EtiquetaGrid() {
+  const { etiquetas } = useInventario();
+
+  if (etiquetas.length === 0) {
+    return <EstadoVazio mensagem="Nenhum ponto de rede cadastrado para gerar etiquetas." aba="rede" />;
+  }
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {etiquetas.map((etiqueta) => (

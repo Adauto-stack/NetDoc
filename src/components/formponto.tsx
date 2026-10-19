@@ -1,0 +1,345 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import LocalCombobox from "./localcombobox";
+import MensagemErro from "./mensagemerro";
+import EtapasPonto from "@/components/etapasponto";
+import EtapaEquipamento from "@/components/etapaequipamento";
+import { useEquipamentos } from "./equipamentoscontexto";
+import { locais } from "./locaisdata";
+import { encontrarLocal, rotuloDoLocal } from "./localutils";
+import { STATUS_DE_PONTO, proximoIdDePonto, type PontoAdmin } from "./pontosadmindata";
+import {
+  CATEGORIAS,
+  validarPonto,
+  type Erros,
+  type ModoDeSalvar,
+  type Resultado,
+} from "./equipamentosregra";
+import { localDoRack, pontosPorPortaDoPatchPanel, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
+import type { Status } from "./statusbadge";
+
+const ETAPAS = ["Ponto", "Switch", "Patch panel"];
+
+// Quais campos (chaves de erro) pertencem a cada etapa
+const CAMPOS_DA_ETAPA: string[][] = [
+  ["id", "local", "categoria", "status"],
+  ["switchId", "portaSW"],
+  ["patchPanelId", "portaPP"],
+];
+
+interface FormPontoProps {
+  inicial?: PontoAdmin; // presente = modo edição
+  aoSalvar: (dados: PontoAdmin) => Resultado;
+  aoCancelar: () => void;
+}
+
+// Cadastro/edição de ponto em 3 etapas: dados do ponto -> switch e porta -> patch panel e porta.
+// Ao concluir a última etapa, o ponto é salvo.
+function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
+  const { pontos, switches, patchPanels } = useEquipamentos();
+  const modo: ModoDeSalvar = inicial ? "editar" : "criar";
+
+  const [etapa, setEtapa] = useState(0);
+
+  const [id, setId] = useState(inicial?.id ?? proximoIdDePonto(pontos));
+  const [local, setLocal] = useState(() => {
+    const encontrado = locais.find((l) => l.id === inicial?.localId);
+    return encontrado ? rotuloDoLocal(encontrado) : "";
+  });
+  const [categoria, setCategoria] = useState(inicial?.categoria ?? "");
+  const [status, setStatus] = useState<Status>(inicial?.status ?? "Ativo");
+
+  const [switchId, setSwitchId] = useState(inicial?.switchId ?? "");
+  const [portaSW, setPortaSW] = useState<number | null>(inicial?.portaSW ?? null);
+  const [patchPanelId, setPatchPanelId] = useState(inicial?.patchPanelId ?? "");
+  const [portaPP, setPortaPP] = useState<number | null>(inicial?.portaPP ?? null);
+
+  const [erros, setErros] = useState<Erros>({});
+
+  const switchEscolhido = switches.find((s) => s.id === switchId);
+  const patchEscolhido = patchPanels.find((p) => p.id === patchPanelId);
+
+  // Portas ocupadas por OUTROS pontos (ao editar, a porta do próprio ponto fica livre)
+  const ocupacaoSwitch = useMemo(
+    () => (switchId ? pontosPorPortaDoSwitch(pontos, switchId, inicial?.id) : new Map<number, PontoAdmin>()),
+    [pontos, switchId, inicial]
+  );
+  const ocupacaoPatch = useMemo(
+    () => (patchPanelId ? pontosPorPortaDoPatchPanel(pontos, patchPanelId, inicial?.id) : new Map<number, PontoAdmin>()),
+    [pontos, patchPanelId, inicial]
+  );
+
+  function limpar(...campos: string[]) {
+    setErros((atual) => {
+      const novo = { ...atual };
+      for (const campo of campos) delete novo[campo];
+      return novo;
+    });
+  }
+
+  function montarDados(): PontoAdmin {
+    return {
+      id: id.trim(),
+      localId: encontrarLocal(local)?.id ?? "",
+      patchPanelId,
+      portaPP: portaPP ?? 0,
+      switchId,
+      portaSW: portaSW ?? 0,
+      categoria,
+      status,
+    };
+  }
+
+  // Reaproveita a regra central (a mesma que o store aplica ao salvar), só para os campos da etapa
+  function errosDaEtapa(indice: number): Erros {
+    const todos = validarPonto(montarDados(), modo, { pontos, switches, patchPanels });
+    const permitidos = CAMPOS_DA_ETAPA[indice];
+    return Object.fromEntries(Object.entries(todos).filter(([campo]) => permitidos.includes(campo)));
+  }
+
+  function avancar() {
+    const daEtapa = errosDaEtapa(etapa);
+    setErros(daEtapa);
+    if (Object.keys(daEtapa).length === 0) setEtapa(etapa + 1);
+  }
+
+  function finalizar() {
+    const resultado = aoSalvar(montarDados());
+    if (resultado.ok) return;
+
+    setErros(resultado.erros);
+
+    // Volta para a primeira etapa que tem erro
+    const primeira = CAMPOS_DA_ETAPA.findIndex((campos) => campos.some((c) => c in resultado.erros));
+    if (primeira >= 0) setEtapa(primeira);
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (etapa < ETAPAS.length - 1) avancar();
+    else finalizar();
+  }
+
+  const ultimaEtapa = etapa === ETAPAS.length - 1;
+  const categoriaDiferente =
+    patchEscolhido !== undefined && categoria !== "" && patchEscolhido.categoria !== categoria;
+
+  return (
+    <Card className="w-full max-w-4xl gap-0 overflow-hidden p-0">
+      <form onSubmit={handleSubmit} noValidate>
+        {/* Cabeçalho: título e progresso */}
+        <div className="space-y-5 border-b px-6 py-5">
+          <div>
+            <h2 className="text-lg font-semibold">
+              {inicial ? `Editar ponto ${inicial.id}` : "Novo ponto de rede"}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {etapa === 0 && "Informe os dados do ponto."}
+              {etapa === 1 && "Escolha o switch e a porta onde o ponto está documentado."}
+              {etapa === 2 && "Escolha o patch panel e a porta do cabeamento horizontal."}
+            </p>
+          </div>
+          <EtapasPonto etapas={ETAPAS} atual={etapa} />
+        </div>
+
+        {/* Conteúdo da etapa */}
+        <div className="space-y-5 px-6 py-6">
+          <MensagemErro texto={erros.geral} />
+
+          {etapa > 0 && (
+            <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              <strong className="text-slate-900">{id.trim() || "—"}</strong>
+              {" · "}
+              {local || "sem local"}
+              {categoria && ` · ${categoria}`}
+            </p>
+          )}
+
+          {etapa === 0 && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="id">Código do ponto</Label>
+                <Input
+                  id="id"
+                  className="h-10"
+                  placeholder="Ex: PT-009"
+                  value={id}
+                  disabled={modo === "editar"}
+                  onChange={(e) => {
+                    setId(e.target.value);
+                    limpar("id");
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {modo === "editar"
+                    ? "O código identifica o ponto nos laudos de certificação e não pode ser alterado."
+                    : "Sugerimos o próximo código livre. Você pode alterar antes de salvar."}
+                </p>
+                <MensagemErro texto={erros.id} />
+              </div>
+
+              <div className="sm:col-span-2">
+                <LocalCombobox
+                  id="local"
+                  value={local}
+                  onChange={(valor) => {
+                    setLocal(valor);
+                    limpar("local");
+                  }}
+                  erro={erros.local}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="categoria">Categoria do cabo</Label>
+                <Select
+                  value={categoria}
+                  onValueChange={(valor) => {
+                    setCategoria(valor ?? "");
+                    limpar("categoria");
+                  }}
+                >
+                  <SelectTrigger id="categoria" className="h-10 w-full">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIAS.map((opcao) => (
+                      <SelectItem key={opcao} value={opcao}>
+                        {opcao}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <MensagemErro texto={erros.categoria} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="status">Status</Label>
+                <Select value={status} onValueChange={(valor) => setStatus(valor as Status)}>
+                  <SelectTrigger id="status" className="h-10 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUS_DE_PONTO.map((opcao) => (
+                      <SelectItem key={opcao} value={opcao}>
+                        {opcao}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <MensagemErro texto={erros.status} />
+              </div>
+            </div>
+          )}
+
+          {etapa === 1 && (
+            <EtapaEquipamento
+              tipo="switch"
+              opcoes={switches.map((s) => ({
+                id: s.id,
+                rotulo: `${s.nome} · ${s.modelo} · ${localDoRack(s.rackId)}`,
+              }))}
+              equipamentoId={switchId}
+              aoMudarEquipamento={(novo) => {
+                setSwitchId(novo);
+                setPortaSW(null);
+                limpar("switchId", "portaSW");
+              }}
+              total={switchEscolhido?.portasTotal}
+              titulo={switchEscolhido ? `${switchEscolhido.nome} · ${switchEscolhido.modelo}` : ""}
+              ocupacao={ocupacaoSwitch}
+              porta={portaSW}
+              aoEscolherPorta={(numero) => {
+                setPortaSW(numero);
+                limpar("portaSW");
+              }}
+              erroEquipamento={erros.switchId}
+              erroPorta={erros.portaSW}
+            />
+          )}
+
+          {etapa === 2 && (
+            <>
+              <EtapaEquipamento
+                tipo="patch"
+                opcoes={patchPanels.map((p) => ({
+                  id: p.id,
+                  rotulo: `${p.nome} · ${p.categoria} · ${localDoRack(p.rackId)}`,
+                }))}
+                equipamentoId={patchPanelId}
+                aoMudarEquipamento={(novo) => {
+                  setPatchPanelId(novo);
+                  setPortaPP(null);
+                  limpar("patchPanelId", "portaPP");
+                }}
+                total={patchEscolhido?.portasTotal}
+                titulo={patchEscolhido ? `${patchEscolhido.nome} · ${patchEscolhido.categoria}` : ""}
+                ocupacao={ocupacaoPatch}
+                porta={portaPP}
+                aoEscolherPorta={(numero) => {
+                  setPortaPP(numero);
+                  limpar("portaPP");
+                }}
+                erroEquipamento={erros.patchPanelId}
+                erroPorta={erros.portaPP}
+              />
+
+              {categoriaDiferente && patchEscolhido && (
+                <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  Atenção: o ponto está com cabo {categoria}, mas o patch panel {patchEscolhido.nome} é{" "}
+                  {patchEscolhido.categoria}. Você pode continuar, mas confira se está correto.
+                </p>
+              )}
+
+              {switchEscolhido && portaSW !== null && patchEscolhido && portaPP !== null && (
+                <div className="rounded-xl border bg-slate-50 p-4 text-sm">
+                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Resumo da documentação
+                  </p>
+                  <p>
+                    <strong>{id.trim()}</strong> ↔ {patchEscolhido.nome}, porta {portaPP}
+                    {" → "}
+                    {switchEscolhido.nome}, porta {portaSW}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Isso registra a documentação do cabeamento. Não confirma a conexão física.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Rodapé: navegação */}
+        <div className="flex items-center justify-between gap-3 border-t bg-slate-50 px-6 py-4">
+          <Button type="button" variant="outline" onClick={aoCancelar}>
+            Cancelar
+          </Button>
+
+          <div className="flex gap-3">
+            {etapa > 0 && (
+              <Button type="button" variant="outline" onClick={() => setEtapa(etapa - 1)}>
+                Voltar
+              </Button>
+            )}
+            <Button key={etapa} type="submit" className="bg-blue-600 text-white hover:bg-blue-700">
+              {ultimaEtapa ? (inicial ? "Salvar alterações" : "Cadastrar ponto") : "Continuar"}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export default FormPonto;

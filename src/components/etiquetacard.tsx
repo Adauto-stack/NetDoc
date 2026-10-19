@@ -1,7 +1,7 @@
 import { QrCode } from "lucide-react";
-import type { Etiqueta } from "./etiquetadata";
+import type { EtiquetaView } from "./inventarioviews";
 
-function EtiquetaCard({ ponto, local, patchPanelPorta, switchPorta, categoria }: Etiqueta) {
+function EtiquetaCard({ ponto, local, patchPanelPorta, switchPorta, categoria }: EtiquetaView) {
   return (
     <div className="border border-dashed border-slate-300 rounded-xl p-4 flex items-start justify-between">
       <div>

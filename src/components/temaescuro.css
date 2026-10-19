@@ -1,0 +1,88 @@
+/* ==========================================================================
+   Modo escuro do NetDocs
+   Ativado quando <html> tem a classe "dark" (feito pelo TemaProvider).
+   Parte 1: variáveis do shadcn (Card, Input, Select, bordas, textos...).
+   Parte 2: tradução das cores fixas já usadas nas telas (bg-white, text-slate-600...).
+   As traduções valem só dentro de <main>, para não mexer na sidebar (que já é escura).
+   Usamos "html.dark" para ter prioridade sobre o ".dark" padrão do shadcn.
+   ========================================================================== */
+
+/* ---------- Parte 1: variáveis do tema ---------- */
+html.dark {
+  color-scheme: dark; /* barras de rolagem, calendário e listas nativas em modo escuro */
+
+  --background: #0b1424;
+  --foreground: #e6edf7;
+  --card: #111c30;
+  --card-foreground: #e6edf7;
+  --popover: #111c30;
+  --popover-foreground: #e6edf7;
+  --secondary: #16233a;
+  --secondary-foreground: #e6edf7;
+  --muted: #16233a;
+  --muted-foreground: #93a4bd;
+  --accent: #1c2b45;
+  --accent-foreground: #e6edf7;
+  --border: #22324d;
+  --input: #2a3b58;
+}
+
+/* ---------- Parte 2: cores fixas do app ---------- */
+
+/* fundo da página e barra superior do celular */
+html.dark .bg-\[\#f5f7fa\] { background-color: var(--background); }
+html.dark .bg-white        { background-color: var(--card); }
+
+/* superfícies suaves (caixas internas, trilhas de barra, rodapés) */
+html.dark main .bg-slate-50  { background-color: #16233a; }
+html.dark main .bg-slate-100 { background-color: #1c2b45; }
+html.dark main .bg-slate-200 { background-color: #243552; }
+html.dark main .hover\:bg-slate-50:hover  { background-color: #1c2b45; }
+html.dark main .hover\:bg-slate-100:hover { background-color: #1c2b45; }
+
+/* bordas */
+html.dark main .border-slate-200 { border-color: #22324d; }
+html.dark main .border-slate-300 { border-color: #3a4d6e; }
+html.dark main .border-red-200   { border-color: rgb(239 68 68 / 0.35); }
+html.dark main .ring-blue-100    { --tw-ring-color: rgb(59 130 246 / 0.28); }
+
+/* textos neutros */
+html.dark main .text-slate-900 { color: #e6edf7; }
+html.dark main .text-slate-700 { color: #cbd5e6; }
+html.dark main .text-slate-600 { color: #b4c0d4; }
+html.dark main .text-slate-500 { color: #93a4bd; }
+html.dark main .text-slate-400 { color: #8296b2; }
+
+/* textos coloridos (links, status, avisos) */
+html.dark main .text-blue-600    { color: #60a5fa; }
+html.dark main .text-blue-700    { color: #93c5fd; }
+html.dark main .text-emerald-600 { color: #34d399; }
+html.dark main .text-emerald-700 { color: #6ee7b7; }
+html.dark main .text-red-600     { color: #f87171; }
+html.dark main .text-red-700     { color: #fca5a5; }
+html.dark main .text-amber-700   { color: #fbbf24; }
+html.dark main .text-amber-800   { color: #fcd34d; }
+
+/* quadradinho dos ícones dos cards (CardInfo): o fundo era um azul claro fixo e o ícone,
+   que herda a cor de texto clara do modo escuro, ficava invisível. Cobre as duas formas de escrever a cor. */
+html.dark main .bg-blue-100,
+html.dark main .bg-\[\#dbeafe\] { background-color: rgb(59 130 246 / 0.20); }
+
+/* fundos pastel dos avisos e badges: viram tons translúcidos */
+html.dark main .bg-blue-50    { background-color: rgb(59 130 246 / 0.16); }
+html.dark main .bg-emerald-50 { background-color: rgb(16 185 129 / 0.16); }
+html.dark main .bg-amber-50   { background-color: rgb(245 158 11 / 0.16); }
+html.dark main .bg-red-50     { background-color: rgb(239 68 68 / 0.16); }
+html.dark main .hover\:bg-red-50:hover { background-color: rgb(239 68 68 / 0.14); }
+
+/* gráficos (recharts desenha com cores fixas) */
+html.dark .recharts-cartesian-grid line   { stroke: #22324d; }
+html.dark .recharts-cartesian-axis-tick-value { fill: #93a4bd; }
+html.dark .recharts-tooltip-cursor        { fill: rgb(255 255 255 / 0.05); }
+
+/* legenda: o recharts pinta o texto com a cor da série (azul escuro, ilegível no escuro);
+   por ser estilo inline, só !important consegue trocar */
+html.dark .recharts-legend-item-text { color: #cbd5e6 !important; }
+
+/* borda branca entre as fatias da rosca -> cor do card */
+html.dark .recharts-sector { stroke: var(--card); }

@@ -1,38 +1,43 @@
+import { ClipboardCheck, CircleCheck, CircleX } from "lucide-react";
 import Layout from "../components/layout";
 import CardInfo from "../components/cardinf";
-import { ClipboardCheck } from "lucide-react";
-import { CircleCheck } from "lucide-react";
-import { CircleX } from "lucide-react";
 import TesteTable from "../components/testetable";
-import { testesStats } from "../components/testedata";
+import { useInventario } from "../components/useinventario";
 
 function TestesDeCertificacao() {
+  const { resumo } = useInventario();
+
   return (
-    <div>
+    <div className="w-full space-y-4 p-2 sm:p-4">
       <Layout Titulo="Testes de Certificação" descricao="Norma TIA-568.2-D e ISO 11801" />
 
-      <div className="flex flex-row items-center">
+      <div className="grid grid-cols-1 gap-4 px-3 py-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-3">
         <CardInfo
-          icon={<ClipboardCheck className="text-muted-foreground ml-3" strokeWidth={3} size={24} />}
+          responsivo
+          icon={<ClipboardCheck size={24} />}
           tittle="Testes Realizados"
-          number={testesStats.realizados}
-          info={testesStats.certificadora}
+          number={resumo.laudos.realizados}
+          info="laudos registrados"
         />
         <CardInfo
-          icon={<CircleCheck className="text-muted-foreground ml-3" strokeWidth={3} size={24} />}
+          responsivo
+          icon={<CircleCheck size={24} />}
           tittle="Pass"
-          number={testesStats.pass}
-          info=""
+          number={resumo.laudos.aprovados}
+          info="laudos aprovados"
         />
         <CardInfo
-          icon={<CircleX className="text-muted-foreground ml-3" strokeWidth={3} size={24} />}
+          responsivo
+          icon={<CircleX size={24} />}
           tittle="Fail"
-          number={testesStats.fail}
-          info=""
+          number={resumo.laudos.reprovados}
+          info="laudos reprovados"
         />
       </div>
 
-      <TesteTable />
+      <div className="w-full min-w-0 px-3 pb-4 sm:px-4">
+        <TesteTable />
+      </div>
     </div>
   );
 }

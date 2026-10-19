@@ -7,7 +7,8 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import BotaoAdicionar from "../components/botaoadicionar";
-import AcoesDaLinha from "@/components/acoesdalinha";
+import AcoesDaLinha from "../components/acoesdalinha";
+import BannerErro from "../components/bannererro";
 import SwitchStatusBadge from "../components/switchstatusbadge";
 import CategoriaBadge from "../components/categoriabadge";
 import { useEquipamentos } from "../components/equipamentoscontexto";
@@ -19,7 +20,7 @@ import {
 import type { Resultado } from "../components/equipamentosregra";
 
 function Equipamentos() {
-  const { switches, patchPanels, excluirSwitch, excluirPatchPanel } = useEquipamentos();
+  const { switches, patchPanels, pontos, excluirSwitch, excluirPatchPanel } = useEquipamentos();
   const [erro, setErro] = useState<string | null>(null);
 
   function remover(descricao: string, executar: () => Resultado) {
@@ -31,17 +32,7 @@ function Equipamentos() {
 
   return (
     <div className="space-y-6">
-      {erro && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          <span>{erro}</span>
-          <button type="button" onClick={() => setErro(null)} className="shrink-0 font-medium underline">
-            Fechar
-          </button>
-        </div>
-      )}
+      <BannerErro texto={erro} aoFechar={() => setErro(null)} />
 
       {/* Switches */}
       <Card className="p-6">
@@ -78,7 +69,7 @@ function Equipamentos() {
                   <td className="py-3 pr-4">{sw.ip}</td>
                   <td className="py-3 pr-4">{sw.uplink}</td>
                   <td className="py-3 pr-4">
-                    {pontosPorPortaDoSwitch(sw.id).size} / {sw.portasTotal}
+                    {pontosPorPortaDoSwitch(pontos, sw.id).size} / {sw.portasTotal}
                   </td>
                   <td className="py-3 pr-4">
                     <SwitchStatusBadge status={sw.status} />
@@ -126,7 +117,7 @@ function Equipamentos() {
                   <td className="py-3 pr-4">{pp.rackId}</td>
                   <td className="py-3 pr-4">{localDoRack(pp.rackId)}</td>
                   <td className="py-3 pr-4">
-                    {pontosPorPortaDoPatchPanel(pp.id).size} / {pp.portasTotal}
+                    {pontosPorPortaDoPatchPanel(pontos, pp.id).size} / {pp.portasTotal}
                   </td>
                   <td className="py-3 pr-4">
                     <CategoriaBadge categoria={pp.categoria} />

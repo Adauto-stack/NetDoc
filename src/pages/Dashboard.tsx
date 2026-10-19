@@ -1,5 +1,6 @@
 import {
   Network,
+  Rows3,
   Router,
   StretchHorizontal,
   CircleCheck,
@@ -12,8 +13,12 @@ import ChartOcupacaoPortas from "../components/chartocupacaoportas";
 import ChartCategoriasCabo from "../components/chartcategoriascabo";
 import TabelaInventario from "../components/tabelainventario";
 import Layout from "../components/layout";
+import { useInventario } from "../components/useinventario";
 
 function Dashboard() {
+  // Todos os números abaixo são calculados a partir do que foi cadastrado em Configurações
+  const { resumo } = useInventario();
+
   return (
     <div className="w-full space-y-4 p-2 sm:p-4">
       <Layout
@@ -27,24 +32,32 @@ function Dashboard() {
           responsivo
           icon={<Network size={24} />}
           tittle="Pontos de Rede"
-          number={96}
-          info="Informações sobre os pontos de rede"
+          number={resumo.pontos.total}
+          info={`${resumo.pontos.ativos} com status Ativo`}
+        />
+
+        <CardInfo
+          responsivo
+          icon={<Rows3 size={24} />}
+          tittle="Patch Panels"
+          number={resumo.patchPanels.total}
+          info={`${resumo.patchPanels.portasDocumentadas} de ${resumo.patchPanels.portasTotal} portas com ponto documentado`}
         />
 
         <CardInfo
           responsivo
           icon={<Router size={24} />}
           tittle="Switches"
-          number={96}
-          info="Informações sobre os switches"
+          number={resumo.switches.total}
+          info={`${resumo.switches.online} com status Online`}
         />
 
         <CardInfo
           responsivo
           icon={<StretchHorizontal size={24} />}
           tittle="Racks"
-          number={96}
-          info="Informações sobre os racks"
+          number={resumo.racks.total}
+          info={`${resumo.racks.equipamentos} equipamentos cadastrados`}
         />
       </div>
 
@@ -54,24 +67,24 @@ function Dashboard() {
           responsivo
           icon={<CircleCheck size={24} />}
           tittle="Testes corretos"
-          number={96}
-          info="Informações sobre os testes de certificação"
+          number={resumo.laudos.aprovados}
+          info={`de ${resumo.laudos.realizados} laudos registrados`}
         />
 
         <CardInfo
           responsivo
           icon={<CircleX size={24} />}
           tittle="Testes falhos"
-          number={96}
-          info="Informações sobre as falhas dos testes de certificação"
+          number={resumo.laudos.reprovados}
+          info={`de ${resumo.laudos.realizados} laudos registrados`}
         />
 
         <CardInfo
           responsivo
           icon={<SquareCheckBig size={24} />}
           tittle="Conformidade"
-          number={96}
-          info="96 pendentes"
+          number={resumo.conformidade.certificados}
+          info={`pontos com último laudo aprovado · ${resumo.conformidade.semLaudo} sem laudo`}
         />
       </div>
 

@@ -1,9 +1,20 @@
 import PatchPanelCard from "./patchpanelcard";
-import { patchPanels } from "./patchpaneldata";
+import { useInventario } from "./useinventario";
+import EstadoVazio from "./estadovazio";
 
 function PatchPanelGrid() {
+  const { patchPanels } = useInventario();
+
+  if (patchPanels.length === 0) {
+    return (
+      <div className="p-5">
+        <EstadoVazio mensagem="Nenhum patch panel cadastrado." aba="equipamentos" />
+      </div>
+    );
+  }
+
   return (
-    <div className="grid w-full grid-cols-1 gap-4 px-2 py-4 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-5">
       {patchPanels.map((pp) => (
         <PatchPanelCard key={pp.id} {...pp} />
       ))}

@@ -11,18 +11,19 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { racksAdmin } from "./racksadmindata";
-import type { DadosPatchPanel, PatchPanelAdmin } from "@/components/patchpanelsadmindata";
+import type { DadosPatchPanel, PatchPanelAdmin } from "./patchpanelsadmindata";
 import {
   CATEGORIAS,
   validarFaixaDePortas,
   type Erros,
   type Resultado,
-} from "@/components/equipamentosregra";
+} from "./equipamentosregra";
 import { erroDeReducao, localDoRack, pontosPorPortaDoPatchPanel } from "./equipamentoshelpers";
-import CampoPortas from "@/components/campoportas";
-import PainelPortas from "@/components/painelportas";
-import DetalhePorta from "@/components/detalheporta";
-import MensagemErro from "@/components/mensagemerro";
+import CampoPortas from "./campoportas";
+import PainelPortas from "./painelportas";
+import DetalhePorta from "./detalheporta";
+import MensagemErro from "./mensagemerro";
+import { useEquipamentos } from "./equipamentoscontexto";
 
 interface FormPatchPanelProps {
   inicial?: PatchPanelAdmin; // presente = modo edição
@@ -32,6 +33,7 @@ interface FormPatchPanelProps {
 
 // Formulário + painel visual do patch panel. O painel mostra, ao vivo, a quantidade de portas digitada.
 function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) {
+  const { pontos } = useEquipamentos();
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
   const [categoria, setCategoria] = useState(inicial?.categoria ?? "");
@@ -41,8 +43,8 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
   const [portaSelecionada, setPortaSelecionada] = useState<number | null>(null);
 
   const ocupacao = useMemo(
-    () => (inicial ? pontosPorPortaDoPatchPanel(inicial.id) : new Map()),
-    [inicial]
+    () => (inicial ? pontosPorPortaDoPatchPanel(pontos, inicial.id) : new Map()),
+    [inicial, pontos]
   );
 
   const total = portasTotal === "" ? NaN : Number(portasTotal);
@@ -95,7 +97,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
                   limpar("rackId");
                 }}
               >
-                <SelectTrigger id="rack">
+                <SelectTrigger className="w-full" id="rack">
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
@@ -123,7 +125,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
                   limpar("categoria");
                 }}
               >
-                <SelectTrigger id="categoria">
+                <SelectTrigger className="w-full" id="categoria">
                   <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -149,7 +151,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
             />
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit">{inicial ? "Salvar alterações" : "Cadastrar patch panel"}</Button>
+              <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">{inicial ? "Salvar alterações" : "Cadastrar patch panel"}</Button>
               <Button type="button" variant="outline" onClick={aoCancelar}>
                 Cancelar
               </Button>
