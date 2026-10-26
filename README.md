@@ -37,20 +37,7 @@ O Render compila o TypeScript com `npm run build`, inicia com `npm start` e veri
 
 ### Conectar o frontend no Vercel
 
-Mantenha as chamadas do frontend no caminho relativo `/api`. Para que a sessão com cookies funcione sem depender de cookies de terceiros, configure um rewrite no Vercel para encaminhar essas chamadas ao Render. Crie ou atualize `vercel.json` na raiz:
-
-```json
-{
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://SUA-URL-DO-RENDER/api/:path*"
-    }
-  ]
-}
-```
-
-Substitua `SUA-URL-DO-RENDER` pelo domínio exato gerado no Render, sem barra final, e faça novo deploy do frontend no Vercel. Configure também o domínio público do frontend em **Authentication → URL Configuration** no Supabase, caso o fluxo de e-mail utilize redirecionamentos.
+O `vercel.json` na raiz encaminha as chamadas `/api/*` para o backend no Render. Se o domínio do serviço mudar, atualize o destino nesse arquivo e faça um novo deploy do frontend. Esse proxy mantém a sessão com cookies sob o domínio do frontend, sem depender de cookies de terceiros. Configure também o domínio público do frontend em **Authentication → URL Configuration** no Supabase, caso o fluxo de e-mail utilize redirecionamentos.
 
 Não coloque `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` nem outras chaves privadas nas variáveis `VITE_*` ou no projeto do frontend. A URL `/saude` do Render pode ser usada para confirmar que o serviço está ativo; `/teste` verifica também a conexão com o banco.
 
