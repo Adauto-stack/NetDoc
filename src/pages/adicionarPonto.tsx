@@ -5,7 +5,7 @@ import { useEquipamentos } from "../components/equipamentoscontexto";
 
 function AdicionarPonto() {
   const navigate = useNavigate();
-  const { salvarPonto } = useEquipamentos();
+  const { salvarPonto, carregando, erroCarregamento } = useEquipamentos();
 
   const voltar = () => navigate("/configuracoes", { state: { aba: "rede" } });
 
@@ -16,14 +16,18 @@ function AdicionarPonto() {
         descricao="Cadastre o ponto e escolha a porta do switch e a do patch panel"
       />
       <div className="p-5">
+        {carregando && <p role="status">Carregando dados do banco...</p>}
+        {erroCarregamento && <p role="alert" className="text-sm text-red-600">{erroCarregamento}</p>}
+        {!carregando && !erroCarregamento && (
         <FormPonto
-          aoSalvar={(dados) => {
-            const resultado = salvarPonto(dados, "criar");
+          aoSalvar={async (dados) => {
+            const resultado = await salvarPonto(dados, "criar");
             if (resultado.ok) voltar();
             return resultado;
           }}
           aoCancelar={voltar}
         />
+        )}
       </div>
     </div>
   );

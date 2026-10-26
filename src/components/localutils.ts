@@ -1,13 +1,13 @@
-import { locais, type Local } from "./locaisdata";
+import type { LocalRegistro } from "./infraestruturaservice";
 
 // Texto que aparece nas opções do campo de local (ex: "Sala Técnica (Bloco A)")
-export function rotuloDoLocal(local: Local) {
+export function rotuloDoLocal(local: Pick<LocalRegistro, "nome" | "bloco">) {
   return `${local.nome} (${local.bloco})`;
 }
 
 // Procura um local cadastrado a partir do texto digitado ou selecionado.
 // Retorna undefined se o texto não corresponder a nenhum local existente.
-export function encontrarLocal(texto: string): Local | undefined {
+export function encontrarLocal(texto: string, locais: LocalRegistro[]): LocalRegistro | undefined {
   const busca = texto.trim().toLowerCase();
   if (!busca) return undefined;
 
@@ -18,7 +18,7 @@ export function encontrarLocal(texto: string): Local | undefined {
   );
 }
 
-export function nomeDoLocal(localId: string) {
+export function nomeDoLocal(localId: string, locais: LocalRegistro[] = []) {
   const local = locais.find((l) => l.id === localId);
   return local ? rotuloDoLocal(local) : "—";
 }

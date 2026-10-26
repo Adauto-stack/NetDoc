@@ -8,8 +8,11 @@ import {
 import BotaoAdicionar from "../components/botaoadicionar";
 import { testesAdmin, formatarData } from "../components/testesadmindata";
 import ResultadoBadge from "../components/resultadobadge";
+import { useAuth } from "../components/useauth";
 
 function Qualidade() {
+  const { usuario } = useAuth();
+  const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
   return (
     <Card className="p-6">
       <CardHeader className="p-0 mb-4 flex flex-row items-center justify-between space-y-0">
@@ -19,7 +22,7 @@ function Qualidade() {
             {testesAdmin.length} laudos registrados
           </CardDescription>
         </div>
-        <BotaoAdicionar to="/configuracoes/adicionar-teste" label="Adicionar teste" />
+        {podeEditar && <BotaoAdicionar to="/configuracoes/adicionar-teste" label="Adicionar teste" />}
       </CardHeader>
 
       <CardContent className="p-0 overflow-x-auto">

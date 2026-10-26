@@ -10,6 +10,7 @@
 /* ---------- Parte 1: variáveis do tema ---------- */
 html.dark {
   color-scheme: dark; /* barras de rolagem, calendário e listas nativas em modo escuro */
+  --topologia-minimap-mask: rgb(2 6 23 / 65%);
 
   --background: #0b1424;
   --foreground: #e6edf7;
@@ -25,6 +26,39 @@ html.dark {
   --accent-foreground: #e6edf7;
   --border: #22324d;
   --input: #2a3b58;
+}
+
+html:not(.dark) {
+  --topologia-minimap-mask: rgb(148 163 184 / 50%);
+}
+
+html.dark .topologia-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+html.dark .topologia-flow .react-flow__controls-button {
+  background: #111c30;
+  border-bottom-color: #334155;
+  fill: #cbd5e1;
+  color: #cbd5e1;
+}
+
+html.dark .topologia-flow .react-flow__controls-button:hover {
+  background: #1e293b;
+}
+
+html.dark .topologia-flow .react-flow__controls-button svg {
+  fill: none;
+  stroke: currentColor;
+}
+
+html.dark .topologia-flow .react-flow__minimap {
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
 }
 
 /* ---------- Parte 2: cores fixas do app ---------- */

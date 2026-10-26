@@ -1,0 +1,25 @@
+import { createContext } from "react";
+
+export type Cargo = "administrador" | "gerente" | "visualizador";
+
+export interface Usuario {
+  id: string;
+  nome: string;
+  email: string;
+  cargo: Cargo;
+}
+
+export interface AuthContextValue {
+  usuario: Usuario | null;
+  carregando: boolean;
+  erroSessao: string | null;
+  iniciarLogin: (email: string, senha: string) => Promise<void>;
+  iniciarCadastro: (dados: { nome: string; email: string; senha: string; confirmarSenha: string }) => Promise<void>;
+  solicitarRecuperacao: (email: string) => Promise<void>;
+  redefinirSenha: (email: string, codigo: string, senha: string, confirmarSenha: string) => Promise<void>;
+  verificarCodigo: (email: string, codigo: string, modo: "login" | "cadastro") => Promise<void>;
+  sair: () => Promise<void>;
+  atualizarUsuario: () => Promise<void>;
+}
+
+export const AuthContext = createContext<AuthContextValue | null>(null);

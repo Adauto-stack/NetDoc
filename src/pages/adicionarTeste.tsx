@@ -39,7 +39,7 @@ function hojeIso() {
 
 function AdicionarTeste() {
   const navigate = useNavigate();
-  const { pontos } = useEquipamentos();
+  const { pontos, locais } = useEquipamentos();
 
   const [id, setId] = useState(proximoIdDeTeste());
   const [pontoId, setPontoId] = useState("");
@@ -157,7 +157,7 @@ function AdicionarTeste() {
                   <SelectContent>
                     {pontos.map((ponto) => (
                       <SelectItem key={ponto.id} value={ponto.id}>
-                        {ponto.id} - {nomeDoLocal(ponto.localId)}
+                        {ponto.id} - {nomeDoLocal(ponto.localId, locais)}
                       </SelectItem>
                     ))}
                   </SelectContent>

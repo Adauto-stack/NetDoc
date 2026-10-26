@@ -9,21 +9,27 @@ import {
   Tags,
   FileChartColumnIncreasing,
   Settings,
+  Waypoints
 } from "lucide-react";
 import SidebarLink, { type ItemDeMenu } from "./sidebarlink";
+import { LogOut, Users } from "lucide-react";
+import type { Usuario } from "./authcontext";
 
 const menuPrincipal: ItemDeMenu[] = [
   { name: "Dashboard", icon: LayoutDashboard, path: "/" },
+  {name : "Topologia", icon: Waypoints, path: "/topologia"},
   { name: "Pontos de Rede", icon: Network, path: "/pontos-de-rede" },
   { name: "Patch Panels", icon: Rows3, path: "/patch-panels" },
   { name: "Switches", icon: Router, path: "/switches" },
   { name: "Racks", icon: StretchHorizontal, path: "/racks" },
   { name: "Testes de Certificação", icon: BookCheck, path: "/testes-de-certificacao" },
   { name: "Etiquetas", icon: Tags, path: "/etiquetas" },
-  { name: "Relatórios", icon: FileChartColumnIncreasing, path: "/relatorios" },
+  { name: "Relatórios", icon: FileChartColumnIncreasing, path: "/relatorios" }
+  
 ];
 
 const menuSistema: ItemDeMenu[] = [
+  { name: "Usuários", icon: Users, path: "/usuarios" },
   { name: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 
@@ -35,7 +41,16 @@ function TituloDeSecao({ texto }: { texto: string }) {
   );
 }
 
-function SideBar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+function SideBar({ isOpen, onClose, usuario, onSair }: {
+  isOpen: boolean;
+  onClose: () => void;
+  usuario: Usuario;
+  onSair: () => void;
+}) {
+  const podeAdministrar = usuario.cargo === "administrador" || usuario.cargo === "gerente";
+  const itensSistema = menuSistema.filter((item) =>
+    item.name === "Usuários" ? podeAdministrar : usuario.cargo !== "visualizador",
+  );
   const renderContent = () => (
     <>
       {/* Marca */}
@@ -60,20 +75,23 @@ function SideBar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </div>
         </div>
 
-        <div>
+        {itensSistema.length > 0 && <div>
           <TituloDeSecao texto="Administração" />
           <div className="space-y-1">
-            {menuSistema.map((item) => (
+            {itensSistema.map((item) => (
               <SidebarLink key={item.path} {...item} onClick={onClose} />
             ))}
           </div>
-        </div>
+        </div>}
       </nav>
 
       {/* Rodapé */}
-      <div className="shrink-0 border-t border-white/10 px-5 py-4 text-xs text-slate-500">
-        <p>NetDocs v0.1</p>
-        <p className="mt-0.5">Norma TIA-568.2-D</p>
+      <div className="shrink-0 border-t border-white/10 px-4 py-3">
+        <p className="truncate text-sm font-medium text-white">{usuario.nome}</p>
+        <p className="mt-0.5 text-xs text-slate-400">{usuario.cargo === "administrador" ? "Administrador" : usuario.cargo === "gerente" ? "Gerente" : "Visualizador"}</p>
+        <button type="button" onClick={onSair} className="mt-3 flex items-center gap-2 text-xs text-slate-400 transition hover:text-white">
+          <LogOut size={14} /> Sair da conta
+        </button>
       </div>
     </>
   );

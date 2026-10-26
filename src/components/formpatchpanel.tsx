@@ -10,7 +10,6 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { racksAdmin } from "./racksadmindata";
 import type { DadosPatchPanel, PatchPanelAdmin } from "./patchpanelsadmindata";
 import {
   CATEGORIAS,
@@ -18,7 +17,7 @@ import {
   type Erros,
   type Resultado,
 } from "./equipamentosregra";
-import { erroDeReducao, localDoRack, pontosPorPortaDoPatchPanel } from "./equipamentoshelpers";
+import { erroDeReducao, pontosPorPortaDoPatchPanel } from "./equipamentoshelpers";
 import CampoPortas from "./campoportas";
 import PainelPortas from "./painelportas";
 import DetalhePorta from "./detalheporta";
@@ -27,13 +26,13 @@ import { useEquipamentos } from "./equipamentoscontexto";
 
 interface FormPatchPanelProps {
   inicial?: PatchPanelAdmin; // presente = modo edição
-  aoSalvar: (dados: DadosPatchPanel) => Resultado;
+  aoSalvar: (dados: DadosPatchPanel) => Promise<Resultado>;
   aoCancelar: () => void;
 }
 
 // Formulário + painel visual do patch panel. O painel mostra, ao vivo, a quantidade de portas digitada.
 function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) {
-  const { pontos } = useEquipamentos();
+  const { pontos, racks, locais } = useEquipamentos();
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
   const [categoria, setCategoria] = useState(inicial?.categoria ?? "");
@@ -41,6 +40,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
 
   const [erros, setErros] = useState<Erros>({});
   const [portaSelecionada, setPortaSelecionada] = useState<number | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   const ocupacao = useMemo(
     () => (inicial ? pontosPorPortaDoPatchPanel(pontos, inicial.id) : new Map()),
@@ -58,11 +58,15 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
     setErros((atual) => ({ ...atual, [campo]: "" }));
   }
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-
-    const resultado = aoSalvar({ nome, rackId, categoria, portasTotal: total });
-    if (!resultado.ok) setErros(resultado.erros);
+    setSalvando(true);
+    try {
+      const resultado = await aoSalvar({ nome, rackId, categoria, portasTotal: total });
+      if (!resultado.ok) setErros(resultado.erros);
+    } finally {
+      setSalvando(false);
+    }
   }
 
   const portaValida = portaSelecionada !== null && portaSelecionada <= total;
@@ -101,16 +105,16 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
-                  {racksAdmin.map((rack) => (
+                  {racks.map((rack) => (
                     <SelectItem key={rack.id} value={rack.id}>
-                      {rack.nome} · {localDoRack(rack.id)}
+                      {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Local não informado"}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {rackId && (
                 <p className="text-xs text-muted-foreground">
-                  Local: {localDoRack(rackId)} (definido pelo rack)
+                  Local: {locais.find((local) => local.id === racks.find((rack) => rack.id === rackId)?.localId)?.nome ?? "Não informado"} (definido pelo rack)
                 </p>
               )}
               <MensagemErro texto={erros.rackId} />
@@ -151,7 +155,9 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
             />
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">{inicial ? "Salvar alterações" : "Cadastrar patch panel"}</Button>
+              <Button type="submit" disabled={salvando} className="bg-blue-600 text-white hover:bg-blue-700">
+                {salvando ? "Salvando..." : inicial ? "Salvar alterações" : "Cadastrar patch panel"}
+              </Button>
               <Button type="button" variant="outline" onClick={aoCancelar}>
                 Cancelar
               </Button>

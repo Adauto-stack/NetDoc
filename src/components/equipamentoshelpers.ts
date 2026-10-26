@@ -1,14 +1,7 @@
 import type { PontoAdmin } from "./pontosadmindata";
-import { racksAdmin } from "./racksadmindata";
 import { testesAdmin, type TesteAdmin } from "./testesadmindata";
-import { nomeDoLocal } from "./localutils";
 
 // Local de um equipamento = local do rack onde ele está instalado
-export function localDoRack(rackId: string) {
-  const rack = racksAdmin.find((r) => r.id === rackId);
-  return rack ? nomeDoLocal(rack.localId) : "—";
-}
-
 // Mapa "número da porta -> ponto de rede documentado nela", para o switch.
 // ignorarPontoId: usado ao editar um ponto, para a porta dele mesmo não contar como ocupada.
 export function pontosPorPortaDoSwitch(

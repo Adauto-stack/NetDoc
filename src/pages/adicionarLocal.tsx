@@ -5,21 +5,31 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { salvarLocal } from "../components/infraestruturaservice";
+import { useEquipamentos } from "../components/equipamentoscontexto";
 
 function AdicionarLocal() {
   const navigate = useNavigate();
+  const { recarregar } = useEquipamentos();
 
   const [nome, setNome] = useState("");
   const [bloco, setBloco] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-
-    // Por enquanto só exibe no console - a integração com o backend vem depois
-    console.log({ nome, bloco, descricao });
-
-    navigate("/configuracoes");
+    setSalvando(true);
+    try {
+      await salvarLocal({ nome, bloco, descricao });
+      await recarregar();
+      navigate("/configuracoes", { state: { aba: "infraestrutura" } });
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível cadastrar o local.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -30,6 +40,7 @@ function AdicionarLocal() {
         <Card className="p-6">
           <CardContent className="p-0">
             <form onSubmit={handleSubmit} className="space-y-4">
+              {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
               <div className="space-y-1.5">
                 <Label htmlFor="nome">Nome do local</Label>
                 <Input
@@ -63,7 +74,7 @@ function AdicionarLocal() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit">Salvar</Button>
+                <Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar"}</Button>
                 <Button type="button" variant="outline" onClick={() => navigate("/configuracoes")}>
                   Cancelar
                 </Button>

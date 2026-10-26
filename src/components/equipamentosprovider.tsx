@@ -1,12 +1,23 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { EquipamentosCtx, type EquipamentosContexto } from "./equipamentoscontexto";
-import { switchesIniciais, type SwitchAdmin, type DadosSwitch } from "./switchesadmindata";
-import { patchPanelsIniciais, type PatchPanelAdmin, type DadosPatchPanel } from "./patchpanelsadmindata";
-import { pontosIniciais, type PontoAdmin } from "./pontosadmindata";
+import type { SwitchAdmin } from "./switchesadmindata";
+import type { PatchPanelAdmin } from "./patchpanelsadmindata";
+import type { PontoAdmin } from "./pontosadmindata";
+import type { SwitchStatus } from "./switchdata";
+import { STATUS_DE_PONTO } from "./pontosadmindata";
 import {
-  erroAoExcluirPatchPanel,
-  erroAoExcluirPonto,
-  erroAoExcluirSwitch,
+  buscarTopologia,
+  excluirPatchPanelApi,
+  excluirPontoApi,
+  excluirSwitchApi,
+  salvarPatchPanelApi,
+  salvarPontoApi,
+  salvarSwitchApi,
+  type DadosTopologia,
+  type LocalRegistro,
+  type RackRegistro,
+} from "./infraestruturaservice";
+import {
   falha,
   sucesso,
   validarPatchPanel,
@@ -16,131 +27,182 @@ import {
   type Resultado,
 } from "./equipamentosregra";
 
-// Armazenamento TEMPORÁRIO no navegador, até existir o backend.
-// Quando a API entrar, só este arquivo muda: as telas continuam usando o mesmo hook.
-const CHAVE_SWITCHES = "netdoc:switches:v1";
-const CHAVE_PATCH_PANELS = "netdoc:patchpanels:v1";
-const CHAVE_PONTOS = "netdoc:pontos:v1";
-
-function lerSalvo<T>(chave: string, padrao: T[]): T[] {
-  try {
-    const texto = localStorage.getItem(chave);
-    if (!texto) return padrao;
-    const dados: unknown = JSON.parse(texto);
-    return Array.isArray(dados) ? (dados as T[]) : padrao;
-  } catch {
-    return padrao;
-  }
+function statusSwitch(valor: string): SwitchStatus {
+  if (valor === "Online" || valor === "Manutenção" || valor === "Offline") return valor;
+  throw new Error(`Status de switch não reconhecido: ${valor}`);
 }
 
-function guardar<T>(chave: string, valor: T[]) {
-  try {
-    localStorage.setItem(chave, JSON.stringify(valor));
-  } catch {
-    // sem armazenamento disponível: segue só em memória
-  }
+function statusPonto(valor: string): PontoAdmin["status"] {
+  if (STATUS_DE_PONTO.includes(valor as PontoAdmin["status"])) return valor as PontoAdmin["status"];
+  throw new Error(`Status de ponto de rede não reconhecido: ${valor}`);
+}
+
+function mapearDados(dados: DadosTopologia) {
+  return {
+    locais: dados.locais,
+    racks: dados.racks,
+    switches: dados.switches.map((item): SwitchAdmin => ({
+      id: item.id,
+      nome: item.nome,
+      modelo: item.modelo,
+      rackId: item.rackId,
+      ip: item.ip,
+      uplink: item.uplink,
+      portasTotal: item.portasTotal,
+      status: statusSwitch(item.status),
+    })),
+    patchPanels: dados.patchPanels.map((item): PatchPanelAdmin => ({
+      id: item.id,
+      nome: item.nome,
+      rackId: item.rackId,
+      portasTotal: item.portasTotal,
+      categoria: item.categoria,
+    })),
+    pontos: dados.pontos.map((item): PontoAdmin => ({
+      id: item.nome,
+      dbId: item.id,
+      localId: item.localId,
+      patchPanelId: item.patchPanelId,
+      portaPP: item.portaPP,
+      switchId: item.switchId,
+      portaSW: item.portaSW,
+      categoria: item.categoria,
+      status: statusPonto(item.status),
+    })),
+  };
+}
+
+function mensagemErro(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
 }
 
 export function EquipamentosProvider({ children }: { children: ReactNode }) {
-  const [switches, setSwitches] = useState<SwitchAdmin[]>(() =>
-    lerSalvo(CHAVE_SWITCHES, switchesIniciais)
-  );
-  const [patchPanels, setPatchPanels] = useState<PatchPanelAdmin[]>(() =>
-    lerSalvo(CHAVE_PATCH_PANELS, patchPanelsIniciais)
-  );
-  const [pontos, setPontos] = useState<PontoAdmin[]>(() => lerSalvo(CHAVE_PONTOS, pontosIniciais));
+  const [locais, setLocais] = useState<LocalRegistro[]>([]);
+  const [racks, setRacks] = useState<RackRegistro[]>([]);
+  const [switches, setSwitches] = useState<SwitchAdmin[]>([]);
+  const [patchPanels, setPatchPanels] = useState<PatchPanelAdmin[]>([]);
+  const [pontos, setPontos] = useState<PontoAdmin[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
-  useEffect(() => guardar(CHAVE_SWITCHES, switches), [switches]);
-  useEffect(() => guardar(CHAVE_PATCH_PANELS, patchPanels), [patchPanels]);
-  useEffect(() => guardar(CHAVE_PONTOS, pontos), [pontos]);
+  const aplicarDados = useCallback((resposta: DadosTopologia) => {
+    const dados = mapearDados(resposta);
+    setLocais(dados.locais);
+    setRacks(dados.racks);
+    setSwitches(dados.switches);
+    setPatchPanels(dados.patchPanels);
+    setPontos(dados.pontos);
+    setErroCarregamento(null);
+  }, []);
 
-  // ---------------------------------------------------------------- switches
-  function salvarSwitch(dados: DadosSwitch, id?: string): Resultado {
-    if (id && !switches.some((s) => s.id === id)) return falha({ geral: "Switch não encontrado." });
-
-    const erros = validarSwitch(dados, id, switches, pontos);
-    if (Object.keys(erros).length > 0) return falha(erros);
-
-    const limpo: DadosSwitch = {
-      ...dados,
-      nome: dados.nome.trim(),
-      modelo: dados.modelo.trim(),
-      ip: dados.ip.trim(),
-      uplink: dados.uplink.trim(),
-    };
-
-    setSwitches((atual) =>
-      id
-        ? atual.map((s) => (s.id === id ? { ...limpo, id } : s))
-        : [...atual, { ...limpo, id: crypto.randomUUID() }]
-    );
-    return sucesso;
-  }
-
-  function excluirSwitch(id: string): Resultado {
-    const erro = erroAoExcluirSwitch(id, pontos);
-    if (erro) return falha({ geral: erro });
-
-    setSwitches((atual) => atual.filter((s) => s.id !== id));
-    return sucesso;
-  }
-
-  // ------------------------------------------------------------ patch panels
-  function salvarPatchPanel(dados: DadosPatchPanel, id?: string): Resultado {
-    if (id && !patchPanels.some((p) => p.id === id)) return falha({ geral: "Patch panel não encontrado." });
-
-    const erros = validarPatchPanel(dados, id, patchPanels, pontos);
-    if (Object.keys(erros).length > 0) return falha(erros);
-
-    const limpo: DadosPatchPanel = { ...dados, nome: dados.nome.trim() };
-
-    setPatchPanels((atual) =>
-      id
-        ? atual.map((p) => (p.id === id ? { ...limpo, id } : p))
-        : [...atual, { ...limpo, id: crypto.randomUUID() }]
-    );
-    return sucesso;
-  }
-
-  function excluirPatchPanel(id: string): Resultado {
-    const erro = erroAoExcluirPatchPanel(id, pontos);
-    if (erro) return falha({ geral: erro });
-
-    setPatchPanels((atual) => atual.filter((p) => p.id !== id));
-    return sucesso;
-  }
-
-  // ------------------------------------------------------------------ pontos
-  function salvarPonto(dados: PontoAdmin, modo: ModoDeSalvar): Resultado {
-    const limpo: PontoAdmin = { ...dados, id: dados.id.trim() };
-
-    if (modo === "editar" && !pontos.some((p) => p.id === limpo.id)) {
-      return falha({ geral: "Ponto não encontrado." });
+  const recarregar = useCallback(async () => {
+    try {
+      aplicarDados(await buscarTopologia());
+    } catch (error) {
+      const mensagem = mensagemErro(error, "Não foi possível carregar os dados do inventário.");
+      setErroCarregamento(mensagem);
+      throw new Error(mensagem, { cause: error });
+    } finally {
+      setCarregando(false);
     }
+  }, [aplicarDados]);
 
-    const erros = validarPonto(limpo, modo, { pontos, switches, patchPanels });
+  useEffect(() => {
+    buscarTopologia()
+      .then(aplicarDados)
+      .catch((error: unknown) => {
+        setErroCarregamento(mensagemErro(error, "Não foi possível carregar os dados do inventário."));
+      })
+      .finally(() => setCarregando(false));
+  }, [aplicarDados]);
+
+  async function salvarSwitch(dados: Parameters<EquipamentosContexto["salvarSwitch"]>[0], id?: string): Promise<Resultado> {
+    const erros = validarSwitch(dados, id, switches, pontos, racks);
     if (Object.keys(erros).length > 0) return falha(erros);
-
-    setPontos((atual) =>
-      modo === "editar" ? atual.map((p) => (p.id === limpo.id ? limpo : p)) : [...atual, limpo]
-    );
-    return sucesso;
+    try {
+      await salvarSwitchApi({ ...dados, nome: dados.nome.trim(), modelo: dados.modelo.trim(), ip: dados.ip.trim(), uplink: dados.uplink.trim() }, id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível salvar o switch.") });
+    }
   }
 
-  function excluirPonto(id: string): Resultado {
-    if (!pontos.some((p) => p.id === id)) return falha({ geral: "Ponto não encontrado." });
+  async function excluirSwitch(id: string): Promise<Resultado> {
+    try {
+      await excluirSwitchApi(id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível excluir o switch.") });
+    }
+  }
 
-    const erro = erroAoExcluirPonto(id);
-    if (erro) return falha({ geral: erro });
+  async function salvarPatchPanel(dados: Parameters<EquipamentosContexto["salvarPatchPanel"]>[0], id?: string): Promise<Resultado> {
+    const erros = validarPatchPanel(dados, id, patchPanels, pontos, racks);
+    if (Object.keys(erros).length > 0) return falha(erros);
+    try {
+      await salvarPatchPanelApi({ ...dados, nome: dados.nome.trim() }, id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível salvar o patch panel.") });
+    }
+  }
 
-    setPontos((atual) => atual.filter((p) => p.id !== id));
-    return sucesso;
+  async function excluirPatchPanel(id: string): Promise<Resultado> {
+    try {
+      await excluirPatchPanelApi(id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível excluir o patch panel.") });
+    }
+  }
+
+  async function salvarPonto(dados: PontoAdmin, modo: ModoDeSalvar): Promise<Resultado> {
+    const erros = validarPonto(dados, modo, { locais, racks, pontos, switches, patchPanels }, locais);
+    if (Object.keys(erros).length > 0) return falha(erros);
+    const atual = modo === "editar" ? pontos.find((ponto) => ponto.id === dados.id) : undefined;
+    try {
+      await salvarPontoApi({
+        nome: dados.id.trim(),
+        localId: dados.localId,
+        patchPanelId: dados.patchPanelId,
+        portaPP: dados.portaPP,
+        switchId: dados.switchId,
+        portaSW: dados.portaSW,
+        categoria: dados.categoria,
+        status: dados.status,
+      }, atual?.dbId);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível salvar o ponto de rede.") });
+    }
+  }
+
+  async function excluirPonto(id: string): Promise<Resultado> {
+    const ponto = pontos.find((item) => item.id === id);
+    if (!ponto?.dbId) return falha({ geral: "Ponto de rede não encontrado no banco de dados." });
+    try {
+      await excluirPontoApi(ponto.dbId);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível excluir o ponto de rede.") });
+    }
   }
 
   const valor: EquipamentosContexto = {
+    locais,
+    racks,
     switches,
     patchPanels,
     pontos,
+    carregando,
+    erroCarregamento,
+    recarregar,
     salvarSwitch,
     excluirSwitch,
     salvarPatchPanel,

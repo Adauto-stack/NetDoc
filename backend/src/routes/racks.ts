@@ -1,0 +1,130 @@
+import { Router, type Response } from "express";
+import pool from "../db";
+
+const router = Router();
+
+function idValido(valor: string) {
+  return /^[1-9]\d*$/.test(valor) ? valor : null;
+}
+
+function responderErro(res: Response, error: unknown, operacao: string) {
+  console.error(`Erro ao ${operacao} rack:`, error);
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code: string }).code;
+    if (code === "23505") return res.status(409).json({ mensagem: "Já existe um rack com essa identificação." });
+    if (code === "23503") return res.status(409).json({ mensagem: "O rack possui equipamentos ou registros relacionados e não pode ser excluído." });
+    if (code === "23514") return res.status(400).json({ mensagem: "O tamanho do rack deve ser maior que zero." });
+  }
+  return res.status(500).json({ mensagem: `Não foi possível ${operacao} o rack.` });
+}
+
+function validarDados(body: unknown) {
+  if (typeof body !== "object" || body === null) return null;
+  const dados = body as Record<string, unknown>;
+  const nome = typeof dados.nome === "string" ? dados.nome.trim() : "";
+  const localId = idValido(String(dados.localId ?? ""));
+  const tamanhoU = Number(dados.tamanhoU);
+  const temperatura =
+    dados.temperatura === "" || dados.temperatura === null || dados.temperatura === undefined
+      ? null
+      : Number(dados.temperatura);
+  if (!nome || !localId || !Number.isInteger(tamanhoU) || tamanhoU <= 0) return null;
+  if (temperatura !== null && (!Number.isFinite(temperatura) || temperatura < -999.9 || temperatura > 999.9)) return null;
+  return { nome, localId, tamanhoU, temperatura };
+}
+
+router.get("/", async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.id::text, r.nome, r.local_id::text AS "localId", r.tamanho_u AS "tamanhoU",
+        r.temperatura, l.nome AS "localNome", l.bloco AS "localBloco"
+       FROM racks r JOIN locais l ON l.id = r.local_id ORDER BY l.bloco, l.nome, r.nome`,
+    );
+    return res.json({ data: result.rows });
+  } catch (error) {
+    return responderErro(res, error, "listar");
+  }
+});
+
+router.get("/:id", async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
+  try {
+    const result = await pool.query(
+      `SELECT id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura
+       FROM racks WHERE id = $1`,
+      [id],
+    );
+    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Rack não encontrado." });
+    return res.json({ data: result.rows[0] });
+  } catch (error) {
+    return responderErro(res, error, "buscar");
+  }
+});
+
+router.post("/", async (req, res) => {
+  const dados = validarDados(req.body);
+  if (!dados) return res.status(400).json({ mensagem: "Informe identificação, local e tamanho válido do rack." });
+  try {
+    const result = await pool.query(
+      `INSERT INTO racks (nome, local_id, tamanho_u, temperatura)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura`,
+      [dados.nome, dados.localId, dados.tamanhoU, dados.temperatura],
+    );
+    return res.status(201).json({ data: result.rows[0] });
+  } catch (error) {
+    return responderErro(res, error, "cadastrar");
+  }
+});
+
+router.put("/:id", async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
+  const dados = validarDados(req.body);
+  if (!dados) return res.status(400).json({ mensagem: "Informe identificação, local e tamanho válido do rack." });
+  try {
+    const result = await pool.query(
+      `UPDATE racks SET nome = $1, local_id = $2, tamanho_u = $3, temperatura = $4
+       WHERE id = $5
+       RETURNING id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura`,
+      [dados.nome, dados.localId, dados.tamanhoU, dados.temperatura, id],
+    );
+    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Rack não encontrado." });
+    return res.json({ data: result.rows[0] });
+  } catch (error) {
+    return responderErro(res, error, "atualizar");
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
+  try {
+    const rack = await pool.query("SELECT 1 FROM racks WHERE id = $1", [id]);
+    if (rack.rowCount === 0) return res.status(404).json({ mensagem: "Rack não encontrado." });
+    const dependencias = await pool.query(
+      `SELECT
+        (SELECT count(*) FROM switches WHERE rack_id = $1) AS switches,
+        (SELECT count(*) FROM patch_panels WHERE rack_id = $1) AS patch_panels`,
+      [id],
+    );
+    const counts = dependencias.rows[0] as Record<string, string>;
+    const relacionados = [
+      Number(counts.switches) > 0 && `${counts.switches} switch(es)`,
+      Number(counts.patch_panels) > 0 && `${counts.patch_panels} patch panel(s)`,
+    ].filter(Boolean);
+    if (relacionados.length > 0) {
+      return res.status(409).json({
+        mensagem: `Não é possível excluir: este rack possui ${relacionados.join(" e ")}. Remova ou reassocie os equipamentos primeiro.`,
+      });
+    }
+    const result = await pool.query("DELETE FROM racks WHERE id = $1", [id]);
+    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Rack não encontrado." });
+    return res.status(204).end();
+  } catch (error) {
+    return responderErro(res, error, "excluir");
+  }
+});
+
+export default router;

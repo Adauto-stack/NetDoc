@@ -9,30 +9,34 @@ import {
 import BotaoAdicionar from "../components/botaoadicionar";
 import AcoesDaLinha from "../components/acoesdalinha";
 import BannerErro from "@/components/bannererro";
-import { nomeDoLocal } from "../components/localutils";
 import { useEquipamentos } from "../components/equipamentoscontexto";
 import type { PontoAdmin } from "../components/pontosadmindata";
 import StatusBadge from "../components/statusbadge";
 import CategoriaBadge from "../components/categoriabadge";
+import { useAuth } from "../components/useauth";
 
 function Rede() {
-  const { pontos, switches, patchPanels, excluirPonto } = useEquipamentos();
+  const { usuario } = useAuth();
+  const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
+  const { pontos, switches, patchPanels, locais, excluirPonto, carregando, erroCarregamento } = useEquipamentos();
   const [erro, setErro] = useState<string | null>(null);
 
   // Os pontos guardam o id do equipamento; o nome exibido vem do cadastro atual
   const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
   const nomeSwitch = (id: string) => switches.find((s) => s.id === id)?.nome ?? id;
 
-  function remover(ponto: PontoAdmin) {
+  async function remover(ponto: PontoAdmin) {
     if (!window.confirm(`Excluir o ponto ${ponto.id}? Esta ação não pode ser desfeita.`)) return;
 
-    const resultado = excluirPonto(ponto.id);
+    const resultado = await excluirPonto(ponto.id);
     setErro(resultado.ok ? null : resultado.erros.geral ?? "Não foi possível excluir.");
   }
 
   return (
     <div className="space-y-6">
       <BannerErro texto={erro} aoFechar={() => setErro(null)} />
+      {erroCarregamento && <p role="alert" className="text-sm text-red-600">{erroCarregamento}</p>}
+      {carregando && <p role="status" className="text-sm text-muted-foreground">Carregando pontos de rede...</p>}
 
       <Card className="p-6">
         <CardHeader className="p-0 mb-4 flex flex-row items-center justify-between space-y-0">
@@ -40,7 +44,7 @@ function Rede() {
             <CardTitle>Pontos de Rede</CardTitle>
             <CardDescription>{pontos.length} pontos cadastrados</CardDescription>
           </div>
-          <BotaoAdicionar to="/configuracoes/adicionar-ponto" label="Adicionar ponto" />
+          {podeEditar && <BotaoAdicionar to="/configuracoes/adicionar-ponto" label="Adicionar ponto" />}
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">
@@ -55,14 +59,14 @@ function Rede() {
                 <th className="py-3 pr-4 font-medium">Porta SW</th>
                 <th className="py-3 pr-4 font-medium">Categoria</th>
                 <th className="py-3 pr-4 font-medium">Status</th>
-                <th className="py-3 font-medium" />
+                {podeEditar && <th className="py-3 font-medium" />}
               </tr>
             </thead>
             <tbody>
               {pontos.map((ponto) => (
                 <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4 font-medium text-blue-600">{ponto.id}</td>
-                  <td className="py-3 pr-4">{nomeDoLocal(ponto.localId)}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === ponto.localId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">{nomePatchPanel(ponto.patchPanelId)}</td>
                   <td className="py-3 pr-4">{ponto.portaPP}</td>
                   <td className="py-3 pr-4">{nomeSwitch(ponto.switchId)}</td>
@@ -73,13 +77,13 @@ function Rede() {
                   <td className="py-3 pr-4">
                     <StatusBadge status={ponto.status} />
                   </td>
-                  <td className="py-3">
+                  {podeEditar && <td className="py-3">
                     <AcoesDaLinha
                       nome={ponto.id}
                       editarPara={`/configuracoes/editar-ponto/${encodeURIComponent(ponto.id)}`}
-                      aoExcluir={() => remover(ponto)}
+                      aoExcluir={() => void remover(ponto)}
                     />
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,169 @@
+export interface LocalRegistro {
+  id: string;
+  nome: string;
+  bloco: string;
+  descricao: string | null;
+}
+
+export interface RackRegistro {
+  id: string;
+  nome: string;
+  localId: string;
+  tamanhoU: number;
+  temperatura: number | string | null;
+  localNome?: string;
+  localBloco?: string;
+}
+
+export interface EquipamentoTopologia {
+  id: string;
+  nome: string;
+  rackId: string;
+  localId: string;
+}
+
+export interface SwitchTopologia extends EquipamentoTopologia {
+  modelo: string;
+  ip: string;
+  uplink: string;
+  status: string;
+  portasTotal: number;
+}
+
+export interface PatchPanelTopologia extends EquipamentoTopologia {
+  portasTotal: number;
+  categoria: string;
+}
+
+export interface PontoTopologia {
+  id: string;
+  nome: string;
+  localId: string;
+  patchPanelId: string;
+  portaPP: number;
+  switchId: string;
+  portaSW: number;
+  categoria: string;
+  status: string;
+}
+
+export interface DadosTopologia {
+  locais: LocalRegistro[];
+  racks: RackRegistro[];
+  switches: SwitchTopologia[];
+  patchPanels: PatchPanelTopologia[];
+  pontos: PontoTopologia[];
+}
+
+async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...init?.headers,
+    },
+  });
+
+  if (!response.ok) {
+    let mensagem = `Falha na comunicação com o servidor (${response.status}).`;
+    try {
+      const body: { mensagem?: string } = await response.json();
+      if (body.mensagem) mensagem = body.mensagem;
+    } catch {
+      // Respostas sem JSON mantêm a mensagem HTTP explícita.
+    }
+    throw new Error(mensagem);
+  }
+
+  if (response.status === 204) return undefined as T;
+  const body: { data?: T } = await response.json();
+  if (body.data === undefined) throw new Error("A resposta do servidor não contém os dados esperados.");
+  return body.data;
+}
+
+export function listarLocais() {
+  return requisicao<LocalRegistro[]>("/locais");
+}
+
+export function buscarLocal(id: string) {
+  return requisicao<LocalRegistro>(`/locais/${encodeURIComponent(id)}`);
+}
+
+export function salvarLocal(dados: Omit<LocalRegistro, "id">, id?: string) {
+  return requisicao<LocalRegistro>(id ? `/locais/${encodeURIComponent(id)}` : "/locais", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(dados),
+  });
+}
+
+export function excluirLocal(id: string) {
+  return requisicao<void>(`/locais/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function listarRacks() {
+  return requisicao<RackRegistro[]>("/racks");
+}
+
+export function buscarRack(id: string) {
+  return requisicao<RackRegistro>(`/racks/${encodeURIComponent(id)}`);
+}
+
+export function salvarRack(dados: Omit<RackRegistro, "id" | "localNome" | "localBloco">, id?: string) {
+  return requisicao<RackRegistro>(id ? `/racks/${encodeURIComponent(id)}` : "/racks", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(dados),
+  });
+}
+
+export function excluirRack(id: string) {
+  return requisicao<void>(`/racks/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function buscarTopologia() {
+  return requisicao<DadosTopologia>("/topologia");
+}
+
+export function listarSwitches() {
+  return requisicao<Array<Omit<SwitchTopologia, "localId">>>("/switches");
+}
+
+export function salvarSwitchApi<T>(dados: T, id?: string) {
+  return requisicao<Omit<SwitchTopologia, "localId">>(
+    id ? `/switches/${encodeURIComponent(id)}` : "/switches",
+    { method: id ? "PUT" : "POST", body: JSON.stringify(dados) },
+  );
+}
+
+export function excluirSwitchApi(id: string) {
+  return requisicao<void>(`/switches/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function listarPatchPanels() {
+  return requisicao<Array<Omit<PatchPanelTopologia, "localId">>>("/patch-panels");
+}
+
+export function salvarPatchPanelApi<T>(dados: T, id?: string) {
+  return requisicao<Omit<PatchPanelTopologia, "localId">>(
+    id ? `/patch-panels/${encodeURIComponent(id)}` : "/patch-panels",
+    { method: id ? "PUT" : "POST", body: JSON.stringify(dados) },
+  );
+}
+
+export function excluirPatchPanelApi(id: string) {
+  return requisicao<void>(`/patch-panels/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function listarPontos() {
+  return requisicao<Array<PontoTopologia & { id: string }>>("/pontos");
+}
+
+export function salvarPontoApi(dados: Omit<PontoTopologia, "id"> & { nome: string }, dbId?: string) {
+  return requisicao<PontoTopologia & { id: string }>(
+    dbId ? `/pontos/${encodeURIComponent(dbId)}` : "/pontos",
+    { method: dbId ? "PUT" : "POST", body: JSON.stringify(dados) },
+  );
+}
+
+export function excluirPontoApi(dbId: string) {
+  return requisicao<void>(`/pontos/${encodeURIComponent(dbId)}`, { method: "DELETE" });
+}

@@ -26,7 +26,7 @@ function RackCard({ nome, local, tamanhoU, temperatura, equipamentos }: RackView
         </div>
         <div className="bg-slate-50 rounded-lg p-3 text-center">
           <p className="text-xs text-muted-foreground mb-1">Temp.</p>
-          <p className="font-semibold">{temperatura} °C</p>
+          <p className="font-semibold">{temperatura == null ? "Não informado" : `${temperatura} °C`}</p>
         </div>
       </div>
 

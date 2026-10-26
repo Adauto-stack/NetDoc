@@ -8,6 +8,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import type { PontoAdmin } from "./pontosadmindata";
+import { useEquipamentos } from "./equipamentoscontexto";
 import { nomeDoLocal } from "./localutils";
 import PainelPortas from "./painelportas";
 import MensagemErro from "./mensagemerro";
@@ -46,6 +47,7 @@ function EtapaEquipamento({
   erroPorta,
 }: EtapaEquipamentoProps) {
   const [aviso, setAviso] = useState<string | null>(null);
+  const { locais } = useEquipamentos();
 
   const nome = tipo === "switch" ? "switch" : "patch panel";
   const idDoCampo = `equipamento-${tipo}`;
@@ -101,7 +103,7 @@ function EtapaEquipamento({
             modoSelecao
             aoClicarOcupada={(numero, ponto) =>
               setAviso(
-                `A porta ${numero} já está associada ao ponto ${ponto.id} (${nomeDoLocal(ponto.localId)}). Escolha outra porta.`
+                `A porta ${numero} já está associada ao ponto ${ponto.id} (${nomeDoLocal(ponto.localId, locais)}). Escolha outra porta.`
               )
             }
           />

@@ -15,7 +15,6 @@ import MensagemErro from "./mensagemerro";
 import EtapasPonto from "@/components/etapasponto";
 import EtapaEquipamento from "@/components/etapaequipamento";
 import { useEquipamentos } from "./equipamentoscontexto";
-import { locais } from "./locaisdata";
 import { encontrarLocal, rotuloDoLocal } from "./localutils";
 import { STATUS_DE_PONTO, proximoIdDePonto, type PontoAdmin } from "./pontosadmindata";
 import {
@@ -25,7 +24,7 @@ import {
   type ModoDeSalvar,
   type Resultado,
 } from "./equipamentosregra";
-import { localDoRack, pontosPorPortaDoPatchPanel, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
+import { pontosPorPortaDoPatchPanel, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
 import type { Status } from "./statusbadge";
 
 const ETAPAS = ["Ponto", "Switch", "Patch panel"];
@@ -39,14 +38,14 @@ const CAMPOS_DA_ETAPA: string[][] = [
 
 interface FormPontoProps {
   inicial?: PontoAdmin; // presente = modo edição
-  aoSalvar: (dados: PontoAdmin) => Resultado;
+  aoSalvar: (dados: PontoAdmin) => Promise<Resultado>;
   aoCancelar: () => void;
 }
 
 // Cadastro/edição de ponto em 3 etapas: dados do ponto -> switch e porta -> patch panel e porta.
 // Ao concluir a última etapa, o ponto é salvo.
 function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
-  const { pontos, switches, patchPanels } = useEquipamentos();
+  const { pontos, switches, patchPanels, locais, racks, carregando } = useEquipamentos();
   const modo: ModoDeSalvar = inicial ? "editar" : "criar";
 
   const [etapa, setEtapa] = useState(0);
@@ -65,6 +64,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
   const [portaPP, setPortaPP] = useState<number | null>(inicial?.portaPP ?? null);
 
   const [erros, setErros] = useState<Erros>({});
+  const [salvando, setSalvando] = useState(false);
 
   const switchEscolhido = switches.find((s) => s.id === switchId);
   const patchEscolhido = patchPanels.find((p) => p.id === patchPanelId);
@@ -90,7 +90,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
   function montarDados(): PontoAdmin {
     return {
       id: id.trim(),
-      localId: encontrarLocal(local)?.id ?? "",
+      localId: encontrarLocal(local, locais)?.id ?? "",
       patchPanelId,
       portaPP: portaPP ?? 0,
       switchId,
@@ -102,7 +102,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
 
   // Reaproveita a regra central (a mesma que o store aplica ao salvar), só para os campos da etapa
   function errosDaEtapa(indice: number): Erros {
-    const todos = validarPonto(montarDados(), modo, { pontos, switches, patchPanels });
+    const todos = validarPonto(montarDados(), modo, { locais, racks, pontos, switches, patchPanels }, locais);
     const permitidos = CAMPOS_DA_ETAPA[indice];
     return Object.fromEntries(Object.entries(todos).filter(([campo]) => permitidos.includes(campo)));
   }
@@ -113,21 +113,24 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
     if (Object.keys(daEtapa).length === 0) setEtapa(etapa + 1);
   }
 
-  function finalizar() {
-    const resultado = aoSalvar(montarDados());
-    if (resultado.ok) return;
+  async function finalizar() {
+    setSalvando(true);
+    try {
+      const resultado = await aoSalvar(montarDados());
+      if (resultado.ok) return;
 
-    setErros(resultado.erros);
-
-    // Volta para a primeira etapa que tem erro
-    const primeira = CAMPOS_DA_ETAPA.findIndex((campos) => campos.some((c) => c in resultado.erros));
-    if (primeira >= 0) setEtapa(primeira);
+      setErros(resultado.erros);
+      const primeira = CAMPOS_DA_ETAPA.findIndex((campos) => campos.some((c) => c in resultado.erros));
+      if (primeira >= 0) setEtapa(primeira);
+    } finally {
+      setSalvando(false);
+    }
   }
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (etapa < ETAPAS.length - 1) avancar();
-    else finalizar();
+    else await finalizar();
   }
 
   const ultimaEtapa = etapa === ETAPAS.length - 1;
@@ -197,6 +200,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                     limpar("local");
                   }}
                   erro={erros.local}
+                  locais={locais}
                 />
               </div>
 
@@ -247,7 +251,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
               tipo="switch"
               opcoes={switches.map((s) => ({
                 id: s.id,
-                rotulo: `${s.nome} · ${s.modelo} · ${localDoRack(s.rackId)}`,
+                rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não informado"}`,
               }))}
               equipamentoId={switchId}
               aoMudarEquipamento={(novo) => {
@@ -274,7 +278,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                 tipo="patch"
                 opcoes={patchPanels.map((p) => ({
                   id: p.id,
-                  rotulo: `${p.nome} · ${p.categoria} · ${localDoRack(p.rackId)}`,
+                  rotulo: `${p.nome} · ${p.categoria} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === p.rackId)?.localId)?.nome ?? "Não informado"}`,
                 }))}
                 equipamentoId={patchPanelId}
                 aoMudarEquipamento={(novo) => {
@@ -332,8 +336,8 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                 Voltar
               </Button>
             )}
-            <Button key={etapa} type="submit" className="bg-blue-600 text-white hover:bg-blue-700">
-              {ultimaEtapa ? (inicial ? "Salvar alterações" : "Cadastrar ponto") : "Continuar"}
+            <Button key={etapa} type="submit" disabled={carregando || salvando} className="bg-blue-600 text-white hover:bg-blue-700">
+              {carregando ? "Carregando dados..." : salvando ? "Salvando..." : ultimaEtapa ? (inicial ? "Salvar alterações" : "Cadastrar ponto") : "Continuar"}
             </Button>
           </div>
         </div>

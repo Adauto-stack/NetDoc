@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../components/layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,28 +12,44 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { locais } from "@/components/locaisdata";
+import { listarLocais, salvarRack, type LocalRegistro } from "@/components/infraestruturaservice";
+import { useEquipamentos } from "@/components/equipamentoscontexto";
 
 function AdicionarRacks() {
   const navigate = useNavigate();
+  const { recarregar } = useEquipamentos();
 
   const [nome, setNome] = useState("");
   const [localId, setLocalId] = useState("");
   const [tamanhoU, setTamanhoU] = useState("");
   const [temperatura, setTemperatura] = useState("");
+  const [locais, setLocais] = useState<LocalRegistro[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
-  function handleSubmit(event: FormEvent) {
+  useEffect(() => {
+    listarLocais()
+      .then(setLocais)
+      .catch((error: unknown) => setErro(error instanceof Error ? error.message : "Não foi possível carregar os locais."));
+  }, []);
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-
     if (!localId) {
-      alert("Selecione um local para o rack.");
+      setErro("Selecione um local para o rack.");
       return;
     }
 
-    // Por enquanto só exibe no console - a integração com o backend vem depois
-    console.log({ nome, localId, tamanhoU, temperatura });
-
-    navigate("/configuracoes");
+    setSalvando(true);
+    try {
+      await salvarRack({ nome, localId, tamanhoU: Number(tamanhoU), temperatura: temperatura || null });
+      await recarregar();
+      navigate("/configuracoes", { state: { aba: "infraestrutura" } });
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível cadastrar o rack.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -44,6 +60,7 @@ function AdicionarRacks() {
         <Card className="p-6">
           <CardContent className="p-0">
             <form onSubmit={handleSubmit} className="space-y-4">
+              {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
               <div className="space-y-1.5">
                 <Label htmlFor="nome">Nome do rack</Label>
                 <Input
@@ -97,7 +114,9 @@ function AdicionarRacks() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit">Salvar</Button>
+                <Button type="submit" disabled={salvando || locais.length === 0}>
+                  {salvando ? "Salvando..." : "Salvar"}
+                </Button>
                 <Button type="button" variant="outline" onClick={() => navigate("/configuracoes")}>
                   Cancelar
                 </Button>

@@ -42,7 +42,6 @@ create table switches (
   nome          text not null unique,
   modelo        text not null,
   rack_id       bigint not null references racks(id) on delete restrict,
-  local_id      bigint not null references locais(id) on delete restrict,
   ip            inet not null unique,
   uplink        text not null,
   portas_total  integer not null check (portas_total > 0),
@@ -58,7 +57,6 @@ create table patch_panels (
   id            bigint generated always as identity primary key,
   nome          text not null unique,
   rack_id       bigint not null references racks(id) on delete restrict,
-  local_id      bigint not null references locais(id) on delete restrict,
   portas_total  integer not null check (portas_total > 0),
   categoria     text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
   criado_em     timestamptz not null default now()
@@ -140,9 +138,7 @@ create table testes_certificacao (
 -- ------------------------------------------------------------
 create index idx_racks_local           on racks (local_id);
 create index idx_switches_rack         on switches (rack_id);
-create index idx_switches_local        on switches (local_id);
 create index idx_patch_panels_rack     on patch_panels (rack_id);
-create index idx_patch_panels_local    on patch_panels (local_id);
 create index idx_pontos_rede_local     on pontos_rede (local_id);
 create index idx_testes_ponto          on testes_certificacao (ponto_id);
 
@@ -156,3 +152,25 @@ alter table switches             enable row level security;
 alter table patch_panels         enable row level security;
 alter table pontos_rede          enable row level security;
 alter table testes_certificacao  enable row level security;
+
+-- ------------------------------------------------------------
+-- USUÁRIOS DO SISTEMA (autenticação por Supabase Auth)
+-- ------------------------------------------------------------
+create table usuarios (
+  id         uuid primary key references auth.users(id) on delete cascade,
+  nome       text not null,
+  email      text not null unique,
+  cargo      text not null check (cargo in ('administrador', 'gerente', 'visualizador')),
+  ativo      boolean not null default true,
+  criado_em  timestamptz not null default now()
+);
+
+create table netdoc_bootstrap (
+  id            smallint primary key check (id = 1),
+  auth_user_id  uuid not null unique references auth.users(id) on delete cascade,
+  email         text not null,
+  expires_at    timestamptz not null
+);
+
+alter table usuarios enable row level security;
+alter table netdoc_bootstrap enable row level security;

@@ -1,5 +1,29 @@
 # React + TypeScript + Vite
 
+## Autenticação e configuração de usuários
+
+A autenticação de e-mail usa o Supabase Auth; os perfis e cargos do NetDocs ficam no PostgreSQL. Aplique uma vez o script `backend/sql/migrations/001_authentication.sql` no SQL Editor do projeto Supabase antes de iniciar o backend com autenticação.
+
+No arquivo local `backend/.env`, configure:
+
+```env
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<publishable-key-do-projeto>
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key-do-projeto>
+DATABASE_URL=<uri-postgresql-do-projeto>
+```
+
+Use a URL HTTPS do projeto em `SUPABASE_URL`, não a URI PostgreSQL. Mantenha a chave `SERVICE_ROLE` somente no backend e nunca a inclua no frontend ou em commits.
+
+No painel Supabase:
+
+1. Em **Authentication → Providers → Email**, habilite autenticação por e-mail e confirmação de e-mail.
+2. Em **Authentication → Email Templates**, configure os modelos de confirmação de cadastro, código de acesso e recuperação de senha para exibir `{{ .Token }}`. O sistema aceita códigos numéricos de oito dígitos, conforme o template do Supabase.
+3. Configure um SMTP próprio em **Authentication → SMTP Settings** para que os e-mails cheguem aos usuários em produção; o envio padrão do Supabase pode ter restrições de destinatário e volume.
+4. Inicie a aplicação. O botão **Criar conta** fica sempre disponível. A primeira pessoa a concluir o cadastro quando não há administrador será promovida a administradora. Cadastros públicos posteriores recebem o cargo Visualizador, podendo consultar o sistema; um administrador poderá promovê-los na área Usuários. A conta só é criada no NetDocs depois da confirmação do e-mail.
+
+Os cargos são `administrador`, `gerente` e `visualizador`. Gerentes podem alterar os cadastros de infraestrutura, mas só administradores podem criar usuários ou alterar cargos. Visualizadores têm acesso somente de leitura. A API aplica as permissões independentemente dos controles da interface.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

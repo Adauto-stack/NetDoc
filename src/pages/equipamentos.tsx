@@ -12,27 +12,30 @@ import BannerErro from "../components/bannererro";
 import SwitchStatusBadge from "../components/switchstatusbadge";
 import CategoriaBadge from "../components/categoriabadge";
 import { useEquipamentos } from "../components/equipamentoscontexto";
+import { useAuth } from "../components/useauth";
 import {
-  localDoRack,
   pontosPorPortaDoPatchPanel,
   pontosPorPortaDoSwitch,
 } from "../components/equipamentoshelpers";
-import type { Resultado } from "../components/equipamentosregra";
 
 function Equipamentos() {
-  const { switches, patchPanels, pontos, excluirSwitch, excluirPatchPanel } = useEquipamentos();
+  const { usuario } = useAuth();
+  const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
+  const { switches, patchPanels, pontos, racks, locais, excluirSwitch, excluirPatchPanel, carregando, erroCarregamento } = useEquipamentos();
   const [erro, setErro] = useState<string | null>(null);
 
-  function remover(descricao: string, executar: () => Resultado) {
+  async function remover(descricao: string, executar: () => Promise<{ ok: boolean; erros?: { geral?: string } }>) {
     if (!window.confirm(`Excluir ${descricao}? Esta ação não pode ser desfeita.`)) return;
 
-    const resultado = executar();
-    setErro(resultado.ok ? null : resultado.erros.geral ?? "Não foi possível excluir.");
+    const resultado = await executar();
+    setErro(resultado.ok ? null : resultado.erros?.geral ?? "Não foi possível excluir.");
   }
 
   return (
     <div className="space-y-6">
       <BannerErro texto={erro} aoFechar={() => setErro(null)} />
+      {erroCarregamento && <p role="alert" className="text-sm text-red-600">{erroCarregamento}</p>}
+      {carregando && <p role="status" className="text-sm text-muted-foreground">Carregando equipamentos...</p>}
 
       {/* Switches */}
       <Card className="p-6">
@@ -41,7 +44,7 @@ function Equipamentos() {
             <CardTitle>Switches</CardTitle>
             <CardDescription>{switches.length} equipamentos cadastrados</CardDescription>
           </div>
-          <BotaoAdicionar to="/configuracoes/adicionar-switch" label="Adicionar switch" />
+          {podeEditar && <BotaoAdicionar to="/configuracoes/adicionar-switch" label="Adicionar switch" />}
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">
@@ -56,7 +59,7 @@ function Equipamentos() {
                 <th className="py-3 pr-4 font-medium">Uplink</th>
                 <th className="py-3 pr-4 font-medium">Portas documentadas</th>
                 <th className="py-3 pr-4 font-medium">Status</th>
-                <th className="py-3 font-medium" />
+                {podeEditar && <th className="py-3 font-medium" />}
               </tr>
             </thead>
             <tbody>
@@ -64,8 +67,8 @@ function Equipamentos() {
                 <tr key={sw.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4 font-medium text-blue-600">{sw.nome}</td>
                   <td className="py-3 pr-4">{sw.modelo}</td>
-                  <td className="py-3 pr-4">{sw.rackId}</td>
-                  <td className="py-3 pr-4">{localDoRack(sw.rackId)}</td>
+                  <td className="py-3 pr-4">{racks.find((rack) => rack.id === sw.rackId)?.nome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === sw.rackId)?.localId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">{sw.ip}</td>
                   <td className="py-3 pr-4">{sw.uplink}</td>
                   <td className="py-3 pr-4">
@@ -74,13 +77,13 @@ function Equipamentos() {
                   <td className="py-3 pr-4">
                     <SwitchStatusBadge status={sw.status} />
                   </td>
-                  <td className="py-3">
+                  {podeEditar && <td className="py-3">
                     <AcoesDaLinha
                       nome={sw.nome}
                       editarPara={`/configuracoes/editar-switch/${sw.id}`}
-                      aoExcluir={() => remover(`o switch ${sw.nome}`, () => excluirSwitch(sw.id))}
+                      aoExcluir={() => void remover(`o switch ${sw.nome}`, () => excluirSwitch(sw.id))}
                     />
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -95,7 +98,7 @@ function Equipamentos() {
             <CardTitle>Patch Panels</CardTitle>
             <CardDescription>{patchPanels.length} equipamentos cadastrados</CardDescription>
           </div>
-          <BotaoAdicionar to="/configuracoes/adicionar-patch-panel" label="Adicionar patch panel" />
+          {podeEditar && <BotaoAdicionar to="/configuracoes/adicionar-patch-panel" label="Adicionar patch panel" />}
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">
@@ -107,28 +110,28 @@ function Equipamentos() {
                 <th className="py-3 pr-4 font-medium">Local</th>
                 <th className="py-3 pr-4 font-medium">Portas documentadas</th>
                 <th className="py-3 pr-4 font-medium">Categoria</th>
-                <th className="py-3 font-medium" />
+                {podeEditar && <th className="py-3 font-medium" />}
               </tr>
             </thead>
             <tbody>
               {patchPanels.map((pp) => (
                 <tr key={pp.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4 font-medium text-blue-600">{pp.nome}</td>
-                  <td className="py-3 pr-4">{pp.rackId}</td>
-                  <td className="py-3 pr-4">{localDoRack(pp.rackId)}</td>
+                  <td className="py-3 pr-4">{racks.find((rack) => rack.id === pp.rackId)?.nome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === pp.rackId)?.localId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">
                     {pontosPorPortaDoPatchPanel(pontos, pp.id).size} / {pp.portasTotal}
                   </td>
                   <td className="py-3 pr-4">
                     <CategoriaBadge categoria={pp.categoria} />
                   </td>
-                  <td className="py-3">
+                  {podeEditar && <td className="py-3">
                     <AcoesDaLinha
                       nome={pp.nome}
                       editarPara={`/configuracoes/editar-patch-panel/${pp.id}`}
-                      aoExcluir={() => remover(`o patch panel ${pp.nome}`, () => excluirPatchPanel(pp.id))}
+                      aoExcluir={() => void remover(`o patch panel ${pp.nome}`, () => excluirPatchPanel(pp.id))}
                     />
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>

@@ -6,10 +6,13 @@ import { useEquipamentos } from "../components/equipamentoscontexto";
 function EditarPonto() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { pontos, salvarPonto } = useEquipamentos();
+  const { pontos, salvarPonto, carregando, erroCarregamento } = useEquipamentos();
 
   const ponto = pontos.find((p) => p.id === id);
   const voltar = () => navigate("/configuracoes", { state: { aba: "rede" } });
+
+  if (carregando) return <div><Layout Titulo="Editar Ponto de Rede" descricao="Carregando dados do banco" /><p className="p-5" role="status">Carregando...</p></div>;
+  if (erroCarregamento) return <div><Layout Titulo="Editar Ponto de Rede" descricao="Falha ao carregar os dados" /><p className="p-5 text-sm text-red-600" role="alert">{erroCarregamento}</p></div>;
 
   if (!ponto) {
     return (
@@ -32,8 +35,8 @@ function EditarPonto() {
         <FormPonto
           key={ponto.id}
           inicial={ponto}
-          aoSalvar={(dados) => {
-            const resultado = salvarPonto(dados, "editar");
+          aoSalvar={async (dados) => {
+            const resultado = await salvarPonto(dados, "editar");
             if (resultado.ok) voltar();
             return resultado;
           }}

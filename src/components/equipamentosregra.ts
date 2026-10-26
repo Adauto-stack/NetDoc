@@ -1,5 +1,4 @@
-import { locais } from "./locaisdata";
-import { racksAdmin } from "./racksadmindata";
+import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
 import { STATUS_DE_PONTO, type PontoAdmin } from "./pontosadmindata";
 import type { SwitchAdmin, DadosSwitch } from "./switchesadmindata";
 import type { PatchPanelAdmin, DadosPatchPanel } from "./patchpanelsadmindata";
@@ -25,6 +24,8 @@ export const CATEGORIAS = ["Cat5e", "Cat6", "Cat6A"];
 
 // Tudo o que as regras precisam consultar (no backend isso virá do banco)
 export interface Inventario {
+  locais: LocalRegistro[];
+  racks: RackRegistro[];
   pontos: PontoAdmin[];
   switches: SwitchAdmin[];
   patchPanels: PatchPanelAdmin[];
@@ -55,7 +56,8 @@ export function validarSwitch(
   dados: DadosSwitch,
   idAtual: string | undefined,
   existentes: SwitchAdmin[],
-  pontos: PontoAdmin[]
+  pontos: PontoAdmin[],
+  racks: RackRegistro[]
 ): Erros {
   const erros: Erros = {};
   const outros = existentes.filter((s) => s.id !== idAtual);
@@ -65,7 +67,7 @@ export function validarSwitch(
 
   if (!dados.modelo.trim()) erros.modelo = "Informe o modelo.";
 
-  if (!racksAdmin.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
 
   if (!ipValido(dados.ip)) erros.ip = "IP inválido. Use o formato 10.10.1.11.";
   else if (outros.some((s) => s.ip.trim() === dados.ip.trim())) erros.ip = "Esse IP já está em uso por outro switch.";
@@ -88,7 +90,8 @@ export function validarPatchPanel(
   dados: DadosPatchPanel,
   idAtual: string | undefined,
   existentes: PatchPanelAdmin[],
-  pontos: PontoAdmin[]
+  pontos: PontoAdmin[],
+  racks: RackRegistro[]
 ): Erros {
   const erros: Erros = {};
   const outros = existentes.filter((p) => p.id !== idAtual);
@@ -96,7 +99,7 @@ export function validarPatchPanel(
   if (!dados.nome.trim()) erros.nome = "Informe o nome do patch panel.";
   else if (outros.some((p) => mesmoTexto(p.nome, dados.nome))) erros.nome = "Já existe um patch panel com esse nome.";
 
-  if (!racksAdmin.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
 
   if (!CATEGORIAS.includes(dados.categoria)) erros.categoria = "Selecione a categoria.";
 
@@ -132,7 +135,12 @@ function validarPortaEscolhida(
 
 // Valida o ponto inteiro. As chaves do resultado (id, local, categoria, status,
 // switchId, portaSW, patchPanelId, portaPP) indicam em qual campo mostrar cada erro.
-export function validarPonto(dados: PontoAdmin, modo: ModoDeSalvar, inventario: Inventario): Erros {
+export function validarPonto(
+  dados: PontoAdmin,
+  modo: ModoDeSalvar,
+  inventario: Inventario,
+  locais: LocalRegistro[],
+): Erros {
   const erros: Erros = {};
   const codigo = dados.id.trim();
 

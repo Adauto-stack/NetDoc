@@ -34,7 +34,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 
 // Mostra o que está DOCUMENTADO para a porta, separando documentação, estado e certificação.
 function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
-  const { switches, patchPanels } = useEquipamentos();
+  const { switches, patchPanels, locais } = useEquipamentos();
 
   if (!ponto) {
     return (
@@ -64,7 +64,7 @@ function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
         <Linha rotulo="Ponto de rede">
           <span className="text-blue-600">{ponto.id}</span>
         </Linha>
-        <Linha rotulo="Localização">{nomeDoLocal(ponto.localId)}</Linha>
+        <Linha rotulo="Localização">{nomeDoLocal(ponto.localId, locais)}</Linha>
         <Linha rotulo="Categoria do cabo">
           <CategoriaBadge categoria={ponto.categoria} />
         </Linha>

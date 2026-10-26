@@ -1,5 +1,4 @@
-import { locais } from "./locaisdata";
-import { racksAdmin } from "./racksadmindata";
+import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
 import { testesAdmin, formatarData } from "./testesadmindata";
 import { nomeDoLocal } from "./localutils";
 import { CATEGORIAS, type Inventario } from "./equipamentosregra";
@@ -60,7 +59,7 @@ export interface RackView {
   nome: string;
   local: string;
   tamanhoU: number;
-  temperatura: number;
+  temperatura: number | string | null;
   equipamentos: EquipamentoDoRack[];
 }
 
@@ -129,20 +128,20 @@ function contarPortasAte(mapa: Map<number, unknown>, total: number) {
   return quantidade;
 }
 
-function blocoDoRack(rackId: string) {
-  const rack = racksAdmin.find((r) => r.id === rackId);
-  return locais.find((l) => l.id === rack?.localId)?.bloco ?? "Sem bloco";
+function blocoDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistro[]) {
+  const rack = racks.find((item) => item.id === rackId);
+  return locais.find((local) => local.id === rack?.localId)?.bloco ?? "Sem bloco";
 }
 
-function localDoRack(rackId: string) {
-  const rack = racksAdmin.find((r) => r.id === rackId);
-  return rack ? nomeDoLocal(rack.localId) : "—";
+function localDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistro[]) {
+  const rack = racks.find((item) => item.id === rackId);
+  return rack ? nomeDoLocal(rack.localId, locais) : "—";
 }
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
 export function montarVisoes(dados: Inventario): VisoesDoInventario {
-  const { pontos, switches, patchPanels } = dados;
+  const { locais, racks: racksCadastros, pontos, switches, patchPanels } = dados;
 
   const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
   const nomeSwitch = (id: string) => switches.find((s) => s.id === id)?.nome ?? id;
@@ -150,7 +149,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
   // ---- pontos
   const linhasDePontos: LinhaDePonto[] = pontos.map((ponto) => ({
     id: ponto.id,
-    local: nomeDoLocal(ponto.localId),
+    local: nomeDoLocal(ponto.localId, locais),
     patchPanel: nomePatchPanel(ponto.patchPanelId),
     portaPP: ponto.portaPP,
     switchNome: nomeSwitch(ponto.switchId),
@@ -161,7 +160,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
 
   const etiquetas: EtiquetaView[] = pontos.map((ponto) => ({
     ponto: ponto.id,
-    local: nomeDoLocal(ponto.localId),
+    local: nomeDoLocal(ponto.localId, locais),
     patchPanelPorta: `${nomePatchPanel(ponto.patchPanelId)}-${doisDigitos(ponto.portaPP)}`,
     switchPorta: `${nomeSwitch(ponto.switchId)}-${doisDigitos(ponto.portaSW)}`,
     categoria: ponto.categoria,
@@ -172,7 +171,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
     id: pp.id,
     nome: pp.nome,
     rack: pp.rackId,
-    local: localDoRack(pp.rackId),
+    local: localDoRack(pp.rackId, racksCadastros, locais),
     portasUsadas: contarPortasAte(pontosPorPortaDoPatchPanel(pontos, pp.id), pp.portasTotal),
     portasTotal: pp.portasTotal,
     categoria: pp.categoria,
@@ -183,7 +182,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
     nome: sw.nome,
     modelo: sw.modelo,
     rack: sw.rackId,
-    local: localDoRack(sw.rackId),
+    local: localDoRack(sw.rackId, racksCadastros, locais),
     ip: sw.ip,
     uplink: sw.uplink,
     portasUsadas: contarPortasAte(pontosPorPortaDoSwitch(pontos, sw.id), sw.portasTotal),
@@ -192,10 +191,10 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
   }));
 
   // ---- racks: só o que está cadastrado (a posição em U ainda não existe nos dados)
-  const racks: RackView[] = racksAdmin.map((rack) => ({
+  const racks: RackView[] = racksCadastros.map((rack) => ({
     id: rack.id,
     nome: rack.nome,
-    local: nomeDoLocal(rack.localId),
+    local: nomeDoLocal(rack.localId, locais),
     tamanhoU: rack.tamanhoU,
     temperatura: rack.temperatura,
     equipamentos: [
@@ -225,7 +224,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
   // ---- gráficos do dashboard
   const porBloco = new Map<string, { usadas: number; total: number }>();
   for (const pp of patchPanelsView) {
-    const bloco = blocoDoRack(pp.rack);
+    const bloco = blocoDoRack(pp.rack, racksCadastros, locais);
     const atual = porBloco.get(bloco) ?? { usadas: 0, total: 0 };
     atual.usadas += pp.portasUsadas;
     atual.total += pp.portasTotal;

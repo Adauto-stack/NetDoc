@@ -11,10 +11,9 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import type { SwitchStatus } from "./switchdata";
-import { racksAdmin } from "./racksadmindata";
 import type { DadosSwitch, SwitchAdmin } from "./switchesadmindata";
 import { validarFaixaDePortas, type Erros, type Resultado } from "./equipamentosregra";
-import { erroDeReducao, localDoRack, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
+import { erroDeReducao, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
 import CampoPortas from "./campoportas";
 import PainelPortas from "./painelportas";
 import DetalhePorta from "./detalheporta";
@@ -25,13 +24,13 @@ const statusOpcoes: SwitchStatus[] = ["Online", "Manutenção", "Offline"];
 
 interface FormSwitchProps {
   inicial?: SwitchAdmin; // presente = modo edição
-  aoSalvar: (dados: DadosSwitch) => Resultado;
+  aoSalvar: (dados: DadosSwitch) => Promise<Resultado>;
   aoCancelar: () => void;
 }
 
 // Formulário + painel visual do switch. O painel mostra, ao vivo, a quantidade de portas digitada.
 function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
-  const { pontos } = useEquipamentos();
+  const { pontos, racks, locais } = useEquipamentos();
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [modelo, setModelo] = useState(inicial?.modelo ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
@@ -42,6 +41,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
 
   const [erros, setErros] = useState<Erros>({});
   const [portaSelecionada, setPortaSelecionada] = useState<number | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   const ocupacao = useMemo(
     () => (inicial ? pontosPorPortaDoSwitch(pontos, inicial.id) : new Map()),
@@ -59,11 +59,15 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
     setErros((atual) => ({ ...atual, [campo]: "" }));
   }
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-
-    const resultado = aoSalvar({ nome, modelo, rackId, ip, uplink, portasTotal: total, status });
-    if (!resultado.ok) setErros(resultado.erros);
+    setSalvando(true);
+    try {
+      const resultado = await aoSalvar({ nome, modelo, rackId, ip, uplink, portasTotal: total, status });
+      if (!resultado.ok) setErros(resultado.erros);
+    } finally {
+      setSalvando(false);
+    }
   }
 
   const portaValida = portaSelecionada !== null && portaSelecionada <= total;
@@ -116,16 +120,16 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
-                  {racksAdmin.map((rack) => (
+                  {racks.map((rack) => (
                     <SelectItem key={rack.id} value={rack.id}>
-                      {rack.nome} · {localDoRack(rack.id)}
+                      {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Local não informado"}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {rackId && (
                 <p className="text-xs text-muted-foreground">
-                  Local: {localDoRack(rackId)} (definido pelo rack)
+                  Local: {locais.find((local) => local.id === racks.find((rack) => rack.id === rackId)?.localId)?.nome ?? "Não informado"} (definido pelo rack)
                 </p>
               )}
               <MensagemErro texto={erros.rackId} />
@@ -189,7 +193,9 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
             </div>
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">{inicial ? "Salvar alterações" : "Cadastrar switch"}</Button>
+              <Button type="submit" disabled={salvando} className="bg-blue-600 text-white hover:bg-blue-700">
+                {salvando ? "Salvando..." : inicial ? "Salvar alterações" : "Cadastrar switch"}
+              </Button>
               <Button type="button" variant="outline" onClick={aoCancelar}>
                 Cancelar
               </Button>
