@@ -24,6 +24,36 @@ No painel Supabase:
 
 Os cargos são `administrador`, `gerente` e `visualizador`. Gerentes podem alterar os cadastros de infraestrutura, mas só administradores podem criar usuários ou alterar cargos. Visualizadores têm acesso somente de leitura. A API aplica as permissões independentemente dos controles da interface.
 
+## Hospedagem do backend no Render
+
+O arquivo `render.yaml` configura o backend como um Web Service separado. No Render, crie um **Blueprint** apontando para este repositório e preencha as variáveis solicitadas:
+
+- `DATABASE_URL`: URI PostgreSQL do Supabase.
+- `SUPABASE_URL`: URL HTTPS do projeto Supabase.
+- `SUPABASE_PUBLISHABLE_KEY`: chave publicável (ou anon) do projeto.
+- `SUPABASE_SERVICE_ROLE_KEY`: chave de serviço, mantida somente nos segredos do Render.
+
+O Render compila o TypeScript com `npm run build`, inicia com `npm start` e verifica a saúde em `/saude`. Após o primeiro deploy, copie a URL pública do serviço, por exemplo `https://netdocs-api.onrender.com`.
+
+### Conectar o frontend no Vercel
+
+Mantenha as chamadas do frontend no caminho relativo `/api`. Para que a sessão com cookies funcione sem depender de cookies de terceiros, configure um rewrite no Vercel para encaminhar essas chamadas ao Render. Crie ou atualize `vercel.json` na raiz:
+
+```json
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://SUA-URL-DO-RENDER/api/:path*"
+    }
+  ]
+}
+```
+
+Substitua `SUA-URL-DO-RENDER` pelo domínio exato gerado no Render, sem barra final, e faça novo deploy do frontend no Vercel. Configure também o domínio público do frontend em **Authentication → URL Configuration** no Supabase, caso o fluxo de e-mail utilize redirecionamentos.
+
+Não coloque `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` nem outras chaves privadas nas variáveis `VITE_*` ou no projeto do frontend. A URL `/saude` do Render pode ser usada para confirmar que o serviço está ativo; `/teste` verifica também a conexão com o banco.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
