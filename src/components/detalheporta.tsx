@@ -34,7 +34,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 
 // Mostra o que está DOCUMENTADO para a porta, separando documentação, estado e certificação.
 function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
-  const { switches, patchPanels, locais } = useEquipamentos();
+  const { switches, patchPanels, locais, testes } = useEquipamentos();
 
   if (!ponto) {
     return (
@@ -52,7 +52,7 @@ function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
 
   const nomePatchPanel = patchPanels.find((p) => p.id === ponto.patchPanelId)?.nome ?? ponto.patchPanelId;
   const nomeSwitch = switches.find((s) => s.id === ponto.switchId)?.nome ?? ponto.switchId;
-  const teste = ultimoTeste(ponto.id);
+  const teste = ultimoTeste(ponto.id, testes);
 
   return (
     <div className="space-y-4 rounded-xl border bg-slate-50 p-4">

@@ -22,7 +22,21 @@ No painel Supabase:
 3. Configure um SMTP próprio em **Authentication → SMTP Settings** para que os e-mails cheguem aos usuários em produção; o envio padrão do Supabase pode ter restrições de destinatário e volume.
 4. Inicie a aplicação. O botão **Criar conta** fica sempre disponível. A primeira pessoa a concluir o cadastro quando não há administrador será promovida a administradora. Cadastros públicos posteriores recebem o cargo Visualizador, podendo consultar o sistema; um administrador poderá promovê-los na área Usuários. A conta só é criada no NetDocs depois da confirmação do e-mail.
 
+Se o cadastro retornar que o Supabase não conseguiu enviar o e-mail de confirmação, confira em **Authentication → SMTP Settings** se o SMTP do Resend está habilitado e preenchido com os dados corretos, se o domínio do remetente está verificado no Resend e se o endereço de remetente configurado pertence a esse domínio. Consulte também **Authentication → Logs** no Supabase. Não repita o cadastro imediatamente: verifique primeiro se a conta já apareceu em **Authentication → Users**; se estiver criada, use o fluxo apropriado para reenviar o código ou confirmar a conta em vez de criar outra.
+
 Os cargos são `administrador`, `gerente` e `visualizador`. Gerentes podem alterar os cadastros de infraestrutura, mas só administradores podem criar usuários ou alterar cargos. Visualizadores têm acesso somente de leitura. A API aplica as permissões independentemente dos controles da interface.
+
+## Relatórios e versões
+
+Os relatórios consultam os registros PostgreSQL atuais. A seção usa indicadores consolidados em vez do antigo gráfico de evolução, pois o banco não guarda histórico temporal de cadastro. Testes de certificação também são lidos e gravados em `testes_certificacao`; somente resultados cadastrados aparecem nos relatórios.
+
+Para habilitar as versões de arquivos, aplique `backend/sql/migrations/002_relatorios_versoes.sql` no SQL Editor do Supabase, depois da migration de autenticação. Ela cria as tabelas privadas `relatorios_versoes` e `relatorios_salvos`, habilita RLS sem conceder acesso direto às roles `anon`/`authenticated`, habilita `pg_cron` e agenda a limpeza diária para 03:15 UTC. A API Node usa conexão PostgreSQL privada e aplica as permissões do NetDocs.
+
+Administradores e gerentes podem gerar versões, editar título/observação e excluir versões. A edição não modifica os bytes do arquivo histórico. Todos os usuários autenticados podem baixar e salvar versões; a lista **Salvos** é específica por usuário. A versão mais recente de cada documento não expira. Quando uma versão nova é gerada, a anterior passa a expirar em 30 dias. Uma versão salva por pelo menos um usuário não é apagada; quando o último usuário a remove dos salvos, o prazo de 30 dias recomeça se já existir uma versão posterior.
+
+As versões guardam o arquivo binário no PostgreSQL; versões expiradas são removidas diariamente pelo job do Supabase Cron. A migration precisa ser aplicada no banco de produção antes do deploy da API, ou as rotas de relatórios retornarão erro até as tabelas e o agendamento existirem.
+
+O esquema atual não guarda fabricante de switch, observações dos pontos/laudos, anexos originais de certificação ou versões específicas de normas. Esses itens são identificados como não informados; o relatório não os inventa nem afirma conformidade técnica sem evidência.
 
 ## Hospedagem do backend no Render
 

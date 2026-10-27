@@ -191,8 +191,8 @@ export function erroAoExcluirPatchPanel(id: string, pontos: PontoAdmin[]): strin
 }
 
 // O histórico de certificação precisa ser preservado (no banco, a FK dos laudos também impede)
-export function erroAoExcluirPonto(id: string): string | null {
-  const quantidade = quantidadeDeTestes(id);
+export function erroAoExcluirPonto(id: string, testes: import("./testesadmindata").TesteAdmin[]): string | null {
+  const quantidade = quantidadeDeTestes(id, testes);
   return quantidade > 0
     ? `Não é possível excluir: este ponto tem ${quantidade} laudo(s) de certificação, e o histórico precisa ser preservado.`
     : null;

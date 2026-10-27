@@ -174,3 +174,42 @@ create table netdoc_bootstrap (
 
 alter table usuarios enable row level security;
 alter table netdoc_bootstrap enable row level security;
+
+-- ------------------------------------------------------------
+-- VERSÕES DOS RELATÓRIOS (arquivos binários gerados pelo backend)
+-- ------------------------------------------------------------
+create table relatorios_versoes (
+  id            bigint generated always as identity primary key,
+  tipo          text not null check (tipo in (
+    'inventario-pontos',
+    'laudos-certificacao',
+    'mapa-portas-switches',
+    'memorial-descritivo'
+  )),
+  titulo        text not null,
+  observacao    text,
+  nome_arquivo  text not null,
+  mime_type     text not null,
+  conteudo      bytea not null,
+  gerado_por    uuid references usuarios(id) on delete set null,
+  criado_em     timestamptz not null default now(),
+  expira_em     timestamptz
+);
+
+create index idx_relatorios_versoes_tipo_data
+  on relatorios_versoes (tipo, criado_em desc);
+create index idx_relatorios_versoes_expiracao
+  on relatorios_versoes (expira_em) where expira_em is not null;
+
+create table relatorios_salvos (
+  versao_id  bigint not null references relatorios_versoes(id) on delete cascade,
+  usuario_id uuid not null references usuarios(id) on delete cascade,
+  salvo_em   timestamptz not null default now(),
+  primary key (versao_id, usuario_id)
+);
+
+alter table relatorios_versoes enable row level security;
+alter table relatorios_salvos enable row level security;
+revoke all on table relatorios_versoes from anon, authenticated;
+revoke all on table relatorios_salvos from anon, authenticated;
+revoke all on sequence relatorios_versoes_id_seq from anon, authenticated;

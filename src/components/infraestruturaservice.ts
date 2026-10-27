@@ -55,6 +55,19 @@ export interface DadosTopologia {
   pontos: PontoTopologia[];
 }
 
+export interface TesteCertificacaoRegistro {
+  id: string;
+  pontoId: string;
+  norma: string;
+  next: number;
+  atenuacao: number;
+  data: string;
+  tecnico: string;
+  resultado: "PASS" | "FAIL";
+  local: string;
+  bloco: string;
+}
+
 async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -166,4 +179,25 @@ export function salvarPontoApi(dados: Omit<PontoTopologia, "id"> & { nome: strin
 
 export function excluirPontoApi(dbId: string) {
   return requisicao<void>(`/pontos/${encodeURIComponent(dbId)}`, { method: "DELETE" });
+}
+
+export function listarTestesCertificacao() {
+  return requisicao<TesteCertificacaoRegistro[]>("/testes");
+}
+
+export function salvarTesteCertificacao(
+  dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">,
+  id?: string,
+) {
+  return requisicao<TesteCertificacaoRegistro>(
+    id ? `/testes/${encodeURIComponent(id)}` : "/testes",
+    {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(dados),
+    },
+  );
+}
+
+export function excluirTesteCertificacao(id: string) {
+  return requisicao<void>(`/testes/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

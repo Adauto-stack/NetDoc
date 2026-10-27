@@ -26,8 +26,20 @@ async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (response.status === 204) return undefined as T;
-  const body = await response.json() as { data?: T; mensagem?: string };
+  const texto = await response.text();
+  let body: { data?: T; mensagem?: string } = {};
+  if (texto) {
+    try {
+      body = JSON.parse(texto) as { data?: T; mensagem?: string };
+    } catch {
+      const tipo = response.headers.get("content-type") ?? "desconhecido";
+      throw new Error(
+        `O servidor de usuários respondeu em formato inválido (HTTP ${response.status}, ${tipo}). Verifique o deploy da API no Render.`,
+      );
+    }
+  }
   if (!response.ok) throw new Error(body.mensagem ?? "Não foi possível concluir a operação.");
+  if (body.data === undefined) throw new Error("A resposta do servidor não contém a lista de usuários.");
   return body.data as T;
 }
 

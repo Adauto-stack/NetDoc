@@ -15,7 +15,6 @@ import {
 import { useEquipamentos } from "../components/equipamentoscontexto";
 import { nomeDoLocal } from "../components/localutils";
 import {
-  testesAdmin,
   normasDisponiveis,
   proximoIdDeTeste,
   tecnicosConhecidos,
@@ -39,9 +38,9 @@ function hojeIso() {
 
 function AdicionarTeste() {
   const navigate = useNavigate();
-  const { pontos, locais } = useEquipamentos();
+  const { pontos, locais, testes, salvarTeste } = useEquipamentos();
 
-  const [id, setId] = useState(proximoIdDeTeste());
+  const [id, setId] = useState(() => proximoIdDeTeste(testes));
   const [pontoId, setPontoId] = useState("");
   const [norma, setNorma] = useState("");
   const [next, setNext] = useState("");
@@ -51,6 +50,7 @@ function AdicionarTeste() {
   const [resultado, setResultado] = useState<Resultado>("PASS");
 
   const [erros, setErros] = useState<Erros>({});
+  const [salvando, setSalvando] = useState(false);
 
   function limparErro(campo: string) {
     setErros((atual) => ({ ...atual, [campo]: "" }));
@@ -63,7 +63,7 @@ function AdicionarTeste() {
   function validar(): Erros {
     const novosErros: Erros = {};
 
-    if (testesAdmin.some((t) => t.id.toLowerCase() === id.trim().toLowerCase())) {
+    if (testes.some((t) => t.id.toLowerCase() === id.trim().toLowerCase())) {
       novosErros.id = "Já existe um laudo com esse código.";
     }
 
@@ -78,7 +78,7 @@ function AdicionarTeste() {
     return novosErros;
   }
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
     const novosErros = validar();
@@ -86,18 +86,22 @@ function AdicionarTeste() {
 
     if (Object.keys(novosErros).length > 0) return;
 
-    // Por enquanto só exibe no console - a integração com o backend vem depois
-    console.log({
-      id,
+    setSalvando(true);
+    const resultadoSalvar = await salvarTeste({
+      id: id.trim(),
       pontoId,
       norma,
       next: Number(next),
       atenuacao: Number(atenuacao),
       data,
-      tecnico,
+      tecnico: tecnico.trim(),
       resultado,
     });
-
+    setSalvando(false);
+    if (!resultadoSalvar.ok) {
+      setErros({ geral: resultadoSalvar.erros.geral ?? "Não foi possível salvar o teste." });
+      return;
+    }
     voltar();
   }
 
@@ -109,6 +113,7 @@ function AdicionarTeste() {
         <Card className="p-6">
           <CardContent className="p-0">
             <form onSubmit={handleSubmit} className="space-y-4">
+              {erros.geral && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">{erros.geral}</p>}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="id">Código do laudo</Label>
@@ -237,7 +242,7 @@ function AdicionarTeste() {
                     required
                   />
                   <datalist id="tecnicos-opcoes">
-                    {tecnicosConhecidos().map((nome) => (
+                    {tecnicosConhecidos(testes).map((nome) => (
                       <option key={nome} value={nome} />
                     ))}
                   </datalist>
@@ -261,7 +266,7 @@ function AdicionarTeste() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit">Salvar</Button>
+                <Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar"}</Button>
                 <Button type="button" variant="outline" onClick={voltar}>
                   Cancelar
                 </Button>

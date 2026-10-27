@@ -1,5 +1,5 @@
 import type { PontoAdmin } from "./pontosadmindata";
-import { testesAdmin, type TesteAdmin } from "./testesadmindata";
+import type { TesteAdmin } from "./testesadmindata";
 
 // Local de um equipamento = local do rack onde ele está instalado
 // Mapa "número da porta -> ponto de rede documentado nela", para o switch.
@@ -43,12 +43,12 @@ export function erroDeReducao(total: number, ocupacao: Map<number, PontoAdmin>):
 }
 
 // Último laudo de certificação do ponto (o histórico completo continua guardado)
-export function ultimoTeste(pontoId: string): TesteAdmin | undefined {
-  return testesAdmin
+export function ultimoTeste(pontoId: string, testes: TesteAdmin[]): TesteAdmin | undefined {
+  return testes
     .filter((teste) => teste.pontoId === pontoId)
     .sort((a, b) => b.data.localeCompare(a.data))[0];
 }
 
-export function quantidadeDeTestes(pontoId: string) {
-  return testesAdmin.filter((teste) => teste.pontoId === pontoId).length;
+export function quantidadeDeTestes(pontoId: string, testes: TesteAdmin[]) {
+  return testes.filter((teste) => teste.pontoId === pontoId).length;
 }

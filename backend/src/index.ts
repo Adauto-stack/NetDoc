@@ -10,6 +10,8 @@ import pontosRouter from './routes/pontos';
 import authRouter from './routes/auth';
 import usuariosRouter from './routes/usuarios';
 import buscaRouter from './routes/busca';
+import testesRouter from './routes/testes';
+import relatoriosRouter from './routes/relatorios';
 import { exigirUsuario } from './auth';
 
 const app = express();
@@ -29,6 +31,8 @@ app.use('/api/topologia', topologiaRouter);
 app.use('/api/switches', switchesRouter);
 app.use('/api/patch-panels', patchPanelsRouter);
 app.use('/api/pontos', pontosRouter);
+app.use('/api/testes', testesRouter);
+app.use('/api/relatorios', relatoriosRouter);
 app.use('/api/busca', buscaRouter);
 
 const PORT = process.env.PORT ?? 3000;

@@ -1,5 +1,5 @@
 import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
-import { testesAdmin, formatarData } from "./testesadmindata";
+import { formatarData, type TesteAdmin } from "./testesadmindata";
 import { nomeDoLocal } from "./localutils";
 import { CATEGORIAS, type Inventario } from "./equipamentosregra";
 import { pontosPorPortaDoPatchPanel, pontosPorPortaDoSwitch, ultimoTeste } from "./equipamentoshelpers";
@@ -140,7 +140,7 @@ function localDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistr
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
-export function montarVisoes(dados: Inventario): VisoesDoInventario {
+export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): VisoesDoInventario {
   const { locais, racks: racksCadastros, pontos, switches, patchPanels } = dados;
 
   const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
@@ -208,7 +208,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
   }));
 
   // ---- laudos (mais recentes primeiro)
-  const laudos: LinhaDeLaudo[] = [...testesAdmin]
+  const laudos: LinhaDeLaudo[] = [...testes]
     .sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id))
     .map((teste) => ({
       id: teste.id,
@@ -241,9 +241,9 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
   })).filter((item) => item.pontos > 0);
 
   // ---- indicadores
-  const aprovados = testesAdmin.filter((t) => t.resultado === "PASS").length;
-  const certificados = pontos.filter((p) => ultimoTeste(p.id)?.resultado === "PASS").length;
-  const semLaudo = pontos.filter((p) => ultimoTeste(p.id) === undefined).length;
+  const aprovados = testes.filter((t) => t.resultado === "PASS").length;
+  const certificados = pontos.filter((p) => ultimoTeste(p.id, testes)?.resultado === "PASS").length;
+  const semLaudo = pontos.filter((p) => ultimoTeste(p.id, testes) === undefined).length;
 
   const resumo: ResumoDoDashboard = {
     pontos: { total: pontos.length, ativos: pontos.filter((p) => p.status === "Ativo").length },
@@ -254,7 +254,7 @@ export function montarVisoes(dados: Inventario): VisoesDoInventario {
     },
     switches: { total: switchesView.length, online: switchesView.filter((s) => s.status === "Online").length },
     racks: { total: racks.length, equipamentos: racks.reduce((soma, r) => soma + r.equipamentos.length, 0) },
-    laudos: { realizados: testesAdmin.length, aprovados, reprovados: testesAdmin.length - aprovados },
+    laudos: { realizados: testes.length, aprovados, reprovados: testes.length - aprovados },
     conformidade: { certificados, semLaudo },
   };
 

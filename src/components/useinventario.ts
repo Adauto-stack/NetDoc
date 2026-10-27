@@ -6,10 +6,10 @@ import { montarVisoes, type VisoesDoInventario } from "./inventarioviews";
 // os dados já calculados (ocupação, totais, listas). Quando o backend existir,
 // só o store muda; as páginas continuam usando este hook.
 export function useInventario(): VisoesDoInventario {
-  const { locais, racks, pontos, switches, patchPanels } = useEquipamentos();
+  const { locais, racks, pontos, switches, patchPanels, testes } = useEquipamentos();
 
   return useMemo(
-    () => montarVisoes({ locais, racks, pontos, switches, patchPanels }),
-    [locais, racks, pontos, switches, patchPanels]
+    () => montarVisoes({ locais, racks, pontos, switches, patchPanels }, testes),
+    [locais, racks, pontos, switches, patchPanels, testes]
   );
 }

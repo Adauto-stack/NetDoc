@@ -4,6 +4,7 @@ import type { PatchPanelAdmin, DadosPatchPanel } from "./patchpanelsadmindata";
 import type { PontoAdmin } from "./pontosadmindata";
 import type { ModoDeSalvar, Resultado } from "./equipamentosregra";
 import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
+import type { TesteCertificacaoRegistro } from "./infraestruturaservice";
 
 // Inventário compartilhado: switches, patch panels e pontos de rede.
 // (O nome "Equipamentos" ficou do início; ele agora também guarda os pontos.)
@@ -13,6 +14,7 @@ export interface EquipamentosContexto {
   switches: SwitchAdmin[];
   patchPanels: PatchPanelAdmin[];
   pontos: PontoAdmin[];
+  testes: TesteCertificacaoRegistro[];
   carregando: boolean;
   erroCarregamento: string | null;
   recarregar: () => Promise<void>;
@@ -24,6 +26,8 @@ export interface EquipamentosContexto {
   // No ponto, o código (id) é informado pelo técnico e não muda depois de criado.
   salvarPonto: (dados: PontoAdmin, modo: ModoDeSalvar) => Promise<Resultado>;
   excluirPonto: (id: string) => Promise<Resultado>;
+  salvarTeste: (dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">, id?: string) => Promise<Resultado>;
+  excluirTeste: (id: string) => Promise<Resultado>;
 }
 
 export const EquipamentosCtx = createContext<EquipamentosContexto | null>(null);

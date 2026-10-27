@@ -71,9 +71,17 @@ router.post("/register", async (req, res) => {
     if (!response.ok) {
       await client.query("ROLLBACK");
       const motivo = typeof body.msg === "string" ? body.msg : typeof body.message === "string" ? body.message : undefined;
-      console.error("Supabase recusou o cadastro:", { status: response.status, erro: body.error_code ?? body.code ?? "não informado" });
-      return res.status(response.status === 429 ? 429 : 400).json({
-        mensagem: motivo ?? "O Supabase recusou o cadastro. Verifique se o e-mail já está cadastrado e se a autenticação por e-mail está habilitada.",
+      const erroCodigo = body.error_code ?? body.code;
+      const falhaEmail = /sending confirmation email|confirmation email/i.test(motivo ?? "")
+        || erroCodigo === "email_provider_disabled";
+      console.error("Supabase recusou o cadastro:", {
+        status: response.status,
+        erro: erroCodigo ?? (falhaEmail ? "falha no envio do e-mail de confirmação" : "não informado"),
+      });
+      return res.status(response.status === 429 ? 429 : falhaEmail ? 502 : 400).json({
+        mensagem: falhaEmail
+          ? "O Supabase não conseguiu enviar o e-mail de confirmação. Verifique o SMTP do Resend, o remetente verificado e os logs de autenticação no Supabase antes de tentar novamente."
+          : motivo ?? "O Supabase recusou o cadastro. Verifique se o e-mail já está cadastrado e se a autenticação por e-mail está habilitada.",
       });
     }
     const usuarioBody = typeof body.user === "object" && body.user !== null
@@ -308,6 +316,48 @@ router.post("/verify", async (req, res) => {
         );
         if (primeiroAdministrador) {
           await client.query("DELETE FROM netdoc_bootstrap WHERE id = 1");
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    } else {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(845231)");
+        const existente = await client.query(
+          "SELECT 1 FROM usuarios WHERE id = $1",
+          [session.user.id],
+        );
+        if (!existente.rowCount) {
+          const usuarioAuth = await buscarUsuarioAuth(session.access_token);
+          if (!usuarioAuth || usuarioAuth.email.toLowerCase() !== email.trim().toLowerCase()) {
+            await client.query("ROLLBACK");
+            return res.status(401).json({ mensagem: "Não foi possível validar a conta." });
+          }
+          const bootstrap = await client.query(
+            "SELECT auth_user_id::text, email FROM netdoc_bootstrap WHERE id = 1 AND expires_at > now() FOR UPDATE",
+          );
+          const primeiroAdministrador = bootstrap.rows[0]?.auth_user_id === session.user.id
+            && bootstrap.rows[0]?.email === usuarioAuth.email.toLowerCase();
+          await client.query(
+            `INSERT INTO usuarios (id, nome, email, cargo)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (id) DO NOTHING`,
+            [
+              session.user.id,
+              usuarioAuth.nome,
+              usuarioAuth.email.toLowerCase(),
+              primeiroAdministrador ? "administrador" : "visualizador",
+            ],
+          );
+          if (primeiroAdministrador) {
+            await client.query("DELETE FROM netdoc_bootstrap WHERE id = 1");
+          }
         }
         await client.query("COMMIT");
       } catch (error) {

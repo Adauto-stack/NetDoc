@@ -3,16 +3,20 @@ import { EquipamentosCtx, type EquipamentosContexto } from "./equipamentoscontex
 import type { SwitchAdmin } from "./switchesadmindata";
 import type { PatchPanelAdmin } from "./patchpanelsadmindata";
 import type { PontoAdmin } from "./pontosadmindata";
+import type { TesteCertificacaoRegistro } from "./infraestruturaservice";
 import type { SwitchStatus } from "./switchdata";
 import { STATUS_DE_PONTO } from "./pontosadmindata";
 import {
   buscarTopologia,
+  listarTestesCertificacao,
+  excluirTesteCertificacao,
   excluirPatchPanelApi,
   excluirPontoApi,
   excluirSwitchApi,
   salvarPatchPanelApi,
   salvarPontoApi,
   salvarSwitchApi,
+  salvarTesteCertificacao,
   type DadosTopologia,
   type LocalRegistro,
   type RackRegistro,
@@ -82,6 +86,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   const [switches, setSwitches] = useState<SwitchAdmin[]>([]);
   const [patchPanels, setPatchPanels] = useState<PatchPanelAdmin[]>([]);
   const [pontos, setPontos] = useState<PontoAdmin[]>([]);
+  const [testes, setTestes] = useState<TesteCertificacaoRegistro[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
@@ -97,7 +102,9 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
 
   const recarregar = useCallback(async () => {
     try {
-      aplicarDados(await buscarTopologia());
+      const [topologia, listaTestes] = await Promise.all([buscarTopologia(), listarTestesCertificacao()]);
+      aplicarDados(topologia);
+      setTestes(listaTestes);
     } catch (error) {
       const mensagem = mensagemErro(error, "Não foi possível carregar os dados do inventário.");
       setErroCarregamento(mensagem);
@@ -108,8 +115,11 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   }, [aplicarDados]);
 
   useEffect(() => {
-    buscarTopologia()
-      .then(aplicarDados)
+    Promise.all([buscarTopologia(), listarTestesCertificacao()])
+      .then(([topologia, listaTestes]) => {
+        aplicarDados(topologia);
+        setTestes(listaTestes);
+      })
       .catch((error: unknown) => {
         setErroCarregamento(mensagemErro(error, "Não foi possível carregar os dados do inventário."));
       })
@@ -194,12 +204,36 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function salvarTeste(
+    dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">,
+    id?: string,
+  ): Promise<Resultado> {
+    try {
+      await salvarTesteCertificacao(dados, id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível salvar o teste de certificação.") });
+    }
+  }
+
+  async function excluirTeste(id: string): Promise<Resultado> {
+    try {
+      await excluirTesteCertificacao(id);
+      await recarregar();
+      return sucesso;
+    } catch (error) {
+      return falha({ geral: mensagemErro(error, "Não foi possível excluir o teste de certificação.") });
+    }
+  }
+
   const valor: EquipamentosContexto = {
     locais,
     racks,
     switches,
     patchPanels,
     pontos,
+    testes,
     carregando,
     erroCarregamento,
     recarregar,
@@ -209,6 +243,8 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
     excluirPatchPanel,
     salvarPonto,
     excluirPonto,
+    salvarTeste,
+    excluirTeste,
   };
 
   return <EquipamentosCtx.Provider value={valor}>{children}</EquipamentosCtx.Provider>;
