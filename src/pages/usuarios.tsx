@@ -20,7 +20,8 @@ const nomesCargo: Record<Cargo, string> = {
 };
 
 async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/usuarios${path}`, {
+  const caminho = path === "/" ? "" : path;
+  const response = await fetch(`/api/usuarios${caminho}`, {
     ...init,
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...init?.headers },
