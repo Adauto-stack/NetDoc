@@ -8,12 +8,13 @@ import {
   Position,
   ReactFlow,
   type NodeChange,
+  applyNodeChanges,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Building2, Info, Network, Pencil, Redo2, Save, Server, Undo2, Waypoints, X } from "lucide-react";
+import { Building2, Cable, Grip, Info, Network, Pencil, Redo2, Router, Save, Server, Undo2, Waypoints, X } from "lucide-react";
 import Layout from "../components/layout";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "../components/useauth";
@@ -34,6 +35,7 @@ interface DadosNo extends Record<string, unknown> {
   tipo: TipoElemento;
   expandido?: boolean;
   expansivel?: boolean;
+  editavel?: boolean;
   aoSelecionar: () => void;
   aoExpandir?: () => void;
 }
@@ -45,7 +47,20 @@ function NoTopologia({ id, data }: NodeProps<NoInfraestrutura>) {
     ? Building2
     : data.tipo === "ponto"
       ? Waypoints
-      : Server;
+      : data.tipo === "dispositivo"
+        ? Cable
+        : data.tipo === "switch"
+          ? Router
+          : Server;
+  const rotulos: Record<TipoElemento, string> = {
+    escola: "Instituição",
+    local: "Local",
+    rack: "Rack",
+    switch: "Switch",
+    "patch-panel": "Patch panel",
+    ponto: "Ponto de rede",
+    dispositivo: "Dispositivo",
+  };
   const estilos: Record<TipoElemento, string> = {
     escola: "border-blue-500 bg-blue-950 text-white",
     local: "border-blue-500/70 bg-card text-card-foreground",
@@ -57,44 +72,53 @@ function NoTopologia({ id, data }: NodeProps<NoInfraestrutura>) {
   };
 
   return (
-    <div className={`min-w-52 rounded-xl border p-3 shadow-lg ${estilos[data.tipo]}`}>
+    <div className={`min-w-60 overflow-hidden rounded-xl border shadow-lg ${estilos[data.tipo]} ${data.editavel ? "cursor-grab active:cursor-grabbing" : ""}`}>
       {data.tipo !== "escola" && <Handle type="target" position={Position.Left} />}
-      <div className="flex items-start gap-2">
-        <Icone size={17} className="mt-0.5 shrink-0 text-sky-400" />
-        <div className="min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/10 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icone size={15} className="shrink-0 text-sky-400" />
+          <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {rotulos[data.tipo]}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {data.editavel && <Grip size={14} className="text-muted-foreground" aria-hidden="true" />}
+          {data.tipo !== "escola" && (
+            <button
+              type="button"
+              onClick={() => data.aoSelecionar()}
+              className="nodrag rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={`Informações de ${data.titulo}`}
+              title="Informações"
+            >
+              <Info size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="px-3 py-3">
+        <div className="min-w-0">
           <button
             type="button"
             onClick={() => data.aoSelecionar()}
-            className="block max-w-60 truncate text-left text-sm font-semibold"
+            className="nodrag block max-w-60 truncate text-left text-sm font-semibold"
             aria-label={`Informações de ${data.titulo}`}
           >
             {data.titulo}
           </button>
-          <p className="mt-1 max-w-60 truncate text-xs text-muted-foreground">{data.subtitulo}</p>
+          <p className="mt-1 max-w-64 text-xs leading-relaxed text-muted-foreground">{data.subtitulo}</p>
         </div>
-        {data.tipo !== "escola" && (
+        {data.expansivel && data.aoExpandir && (
           <button
             type="button"
-            onClick={() => data.aoSelecionar()}
-            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label={`Informações de ${data.titulo}`}
-            title="Informações"
+            onClick={() => data.aoExpandir?.()}
+            aria-expanded={data.expandido}
+            className="nodrag mt-3 w-full rounded-md border border-border/70 px-2 py-1.5 text-xs text-muted-foreground transition hover:bg-muted"
           >
-            <Info size={15} />
-            <span className="ml-1 text-xs">Informações</span>
+            {data.expandido ? "Recolher elementos" : "Expandir elementos"}
           </button>
         )}
       </div>
-      {data.expansivel && data.aoExpandir && (
-        <button
-          type="button"
-          onClick={() => data.aoExpandir?.()}
-          aria-expanded={data.expandido}
-          className="mt-3 w-full rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted"
-        >
-          {data.expandido ? "Recolher elementos" : "Expandir elementos"}
-        </button>
-      )}
       {data.tipo !== "escola" && <Handle type="source" position={Position.Right} />}
       {id === "escola" && <Handle type="source" position={Position.Right} />}
     </div>
@@ -113,6 +137,7 @@ function Topologia() {
   const [dados, setDados] = useState<DadosTopologia | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [nosDoFluxo, setNosDoFluxo] = useState<NoInfraestrutura[]>([]);
   const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set());
   const [selecionado, setSelecionado] = useState<{ tipo: TipoElemento; id: string } | null>(null);
   const [posicoes, setPosicoes] = useState<PosicoesTopologia>({});
@@ -123,6 +148,7 @@ function Topologia() {
     anteriores: [],
     futuras: [],
   });
+  const nosDoFluxoRef = useRef<NoInfraestrutura[]>([]);
   const posicoesAntesArraste = useRef<{
     posicoes: PosicoesTopologia;
     nodePosition: { x: number; y: number };
@@ -132,6 +158,8 @@ function Topologia() {
     try {
       const [topologia, layout] = await Promise.all([buscarTopologia(), buscarPosicoesTopologia()]);
       setDados(topologia);
+      setNosDoFluxo([]);
+      nosDoFluxoRef.current = [];
       setPosicoes(layout);
       setPosicoesSalvas(layout);
       setErro(null);
@@ -148,6 +176,8 @@ function Topologia() {
       .then(([dadosAtuais, layout]) => {
         if (!ativo) return;
         setDados(dadosAtuais);
+        setNosDoFluxo([]);
+        nosDoFluxoRef.current = [];
         setPosicoes(layout);
         setPosicoesSalvas(layout);
         setErro(null);
@@ -386,10 +416,16 @@ function Topologia() {
     return { nodes: nos, edges: arestas };
   }, [dados, expandidos]);
 
-  const nodes = useMemo(
-    () => nodesBase.map((node) => ({ ...node, position: posicoes[node.id] ?? node.position })),
-    [nodesBase, posicoes],
-  );
+  const nodes = useMemo(() => {
+    const nosAtuais = new Map(nosDoFluxo.map((node) => [node.id, node]));
+    return nodesBase.map((node) => {
+      const atual = nosAtuais.get(node.id);
+      const data = { ...node.data, editavel: editandoLayout };
+      return atual
+        ? { ...node, ...atual, data }
+        : { ...node, data, position: posicoes[node.id] ?? node.position };
+    });
+  }, [editandoLayout, nodesBase, nosDoFluxo, posicoes]);
 
   function iniciarEdicaoLayout() {
     setHistorico({ anteriores: [], futuras: [] });
@@ -397,8 +433,23 @@ function Topologia() {
     setErro(null);
   }
 
+  function capturarPosicoesAtuais() {
+    return {
+      ...posicoes,
+      ...Object.fromEntries(nodes.map((node) => [node.id, node.position])),
+    };
+  }
+
   function cancelarEdicaoLayout() {
     setPosicoes(posicoesSalvas);
+    setNosDoFluxo((atuais) => {
+      const restaurados = atuais.map((node) => ({
+        ...node,
+        position: posicoesSalvas[node.id] ?? nodesBase.find((base) => base.id === node.id)?.position ?? node.position,
+      }));
+      nosDoFluxoRef.current = restaurados;
+      return restaurados;
+    });
     setHistorico({ anteriores: [], futuras: [] });
     posicoesAntesArraste.current = null;
     setEditandoLayout(false);
@@ -408,6 +459,11 @@ function Topologia() {
     const anterior = historico.anteriores.at(-1);
     if (!anterior) return;
     setPosicoes(anterior);
+    setNosDoFluxo((atuais) => {
+      const restaurados = atuais.map((node) => ({ ...node, position: anterior[node.id] ?? node.position }));
+      nosDoFluxoRef.current = restaurados;
+      return restaurados;
+    });
     setHistorico({
       anteriores: historico.anteriores.slice(0, -1),
       futuras: [...historico.futuras, posicoes],
@@ -418,6 +474,11 @@ function Topologia() {
     const futura = historico.futuras.at(-1);
     if (!futura) return;
     setPosicoes(futura);
+    setNosDoFluxo((atuais) => {
+      const restaurados = atuais.map((node) => ({ ...node, position: futura[node.id] ?? node.position }));
+      nosDoFluxoRef.current = restaurados;
+      return restaurados;
+    });
     setHistorico({
       anteriores: [...historico.anteriores, posicoes],
       futuras: historico.futuras.slice(0, -1),
@@ -425,15 +486,10 @@ function Topologia() {
   }
 
   function alterarPosicoes(mudancas: NodeChange<NoInfraestrutura>[]) {
-    if (!editandoLayout) return;
-    setPosicoes((atuais) => {
-      const novas = { ...atuais };
-      for (const mudanca of mudancas) {
-        if (mudanca.type === "position" && mudanca.position) {
-          novas[mudanca.id] = mudanca.position;
-        }
-      }
-      return novas;
+    setNosDoFluxo((atuais) => {
+      const atualizados = applyNodeChanges(mudancas, atuais.length ? atuais : nodes);
+      nosDoFluxoRef.current = atualizados;
+      return atualizados;
     });
   }
 
@@ -442,7 +498,11 @@ function Topologia() {
     posicoesAntesArraste.current = null;
     if (!arraste ||
       (arraste.nodePosition.x === node.position.x && arraste.nodePosition.y === node.position.y)) return;
-    const atuais = { ...posicoes, [node.id]: node.position };
+    const atuais = {
+      ...capturarPosicoesAtuais(),
+      ...Object.fromEntries(nosDoFluxoRef.current.map((item) => [item.id, item.position])),
+      [node.id]: node.position,
+    };
     setPosicoes(atuais);
     setHistorico((atual) => ({
       anteriores: [...atual.anteriores, arraste.posicoes],
@@ -457,6 +517,14 @@ function Topologia() {
       const salvo = await salvarPosicoesTopologia(posicoes);
       setPosicoes(salvo);
       setPosicoesSalvas(salvo);
+      setNosDoFluxo((atuais) => {
+        const atualizados = atuais.map((node) => ({
+          ...node,
+          position: salvo[node.id] ?? node.position,
+        }));
+        nosDoFluxoRef.current = atualizados;
+        return atualizados;
+      });
       setHistorico({ anteriores: [], futuras: [] });
       setEditandoLayout(false);
     } catch (error) {
@@ -649,7 +717,7 @@ function Topologia() {
                 elementsSelectable={false}
                 onNodesChange={alterarPosicoes}
                 onNodeDragStart={(_evento, node) => {
-                  posicoesAntesArraste.current = { posicoes: { ...posicoes }, nodePosition: node.position };
+                  posicoesAntesArraste.current = { posicoes: capturarPosicoesAtuais(), nodePosition: node.position };
                 }}
                 onNodeDragStop={concluirArraste}
                 proOptions={{ hideAttribution: true }}
