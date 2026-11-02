@@ -12,6 +12,7 @@ import usuariosRouter from './routes/usuarios';
 import buscaRouter from './routes/busca';
 import testesRouter from './routes/testes';
 import relatoriosRouter from './routes/relatorios';
+import dispositivosRouter from './routes/dispositivos';
 import { exigirUsuario } from './auth';
 
 const app = express();
@@ -33,6 +34,7 @@ app.use('/api/patch-panels', patchPanelsRouter);
 app.use('/api/pontos', pontosRouter);
 app.use('/api/testes', testesRouter);
 app.use('/api/relatorios', relatoriosRouter);
+app.use('/api/dispositivos', dispositivosRouter);
 app.use('/api/busca', buscaRouter);
 
 const PORT = process.env.PORT ?? 3000;

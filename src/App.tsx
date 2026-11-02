@@ -26,6 +26,8 @@ import EditarLocal from "./pages/editarLocal";
 import EditarRack from "./pages/editarRack";
 import Acesso from "./pages/acesso";
 import Usuarios from "./pages/usuarios";
+import Dispositivos from "./pages/dispositivos";
+import Layout from "./components/layout";
 import { AuthProvider } from "./components/authprovider";
 import { useAuth } from "./components/useauth";
 
@@ -103,6 +105,10 @@ function Aplicacao() {
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/pontos-de-rede" element={<PontosDeRede />} />
+                  <Route
+                    path="/dispositivos"
+                    element={<><Layout Titulo="Dispositivos da Rede" descricao="Inventário de equipamentos finais e dispositivos de rede" /><div className="p-5"><Dispositivos /></div></>}
+                  />
                   <Route
                     path="/topologia"
                     element={

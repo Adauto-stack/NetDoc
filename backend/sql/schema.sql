@@ -213,3 +213,42 @@ alter table relatorios_salvos enable row level security;
 revoke all on table relatorios_versoes from anon, authenticated;
 revoke all on table relatorios_salvos from anon, authenticated;
 revoke all on sequence relatorios_versoes_id_seq from anon, authenticated;
+
+-- ------------------------------------------------------------
+-- NOVAS FUNCIONALIDADES: dispositivos e layout visual da topologia
+-- Os IPs, leases, reservas e exclusões DHCP ficam fora deste escopo
+-- até que exista um servidor DHCP definido para integração real.
+-- ------------------------------------------------------------
+create table dispositivos (
+  id              bigint generated always as identity primary key,
+  identificacao   text not null unique,
+  categoria       text not null check (categoria in ('final', 'rede')),
+  tipo            text not null,
+  local_id        bigint not null references locais(id) on delete restrict,
+  ponto_rede_id   bigint references pontos_rede(id) on delete set null,
+  status          text not null default 'Ativo'
+                  check (status in ('Ativo', 'Inativo', 'Manutenção')),
+  criado_em       timestamptz not null default now(),
+  atualizado_em   timestamptz not null default now(),
+  constraint dispositivos_tipo_categoria_check check (
+    (categoria = 'final' and tipo in ('Computador', 'Impressora', 'Servidor', 'Outro'))
+    or (categoria = 'rede' and tipo in ('Access Point', 'Roteador', 'Outro'))
+  )
+);
+
+create index idx_dispositivos_local on dispositivos (local_id);
+create index idx_dispositivos_ponto_rede on dispositivos (ponto_rede_id)
+  where ponto_rede_id is not null;
+
+create table topologia_layout (
+  id              boolean primary key default true check (id),
+  posicoes        jsonb not null default '{}'::jsonb,
+  atualizado_por  uuid references usuarios(id) on delete set null,
+  atualizado_em   timestamptz not null default now()
+);
+
+alter table dispositivos enable row level security;
+alter table topologia_layout enable row level security;
+revoke all on table dispositivos from anon, authenticated;
+revoke all on table topologia_layout from anon, authenticated;
+revoke all on sequence dispositivos_id_seq from anon, authenticated;

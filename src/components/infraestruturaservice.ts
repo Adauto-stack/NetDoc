@@ -47,12 +47,33 @@ export interface PontoTopologia {
   status: string;
 }
 
+export interface DispositivoRegistro {
+  id: string;
+  identificacao: string;
+  categoria: "final" | "rede";
+  tipo: string;
+  localId: string;
+  pontoId: string | null;
+  pontoNome: string | null;
+  switchNome: string | null;
+  portaSW: number | null;
+  status: string;
+}
+
+export interface PosicaoTopologia {
+  x: number;
+  y: number;
+}
+
+export type PosicoesTopologia = Record<string, PosicaoTopologia>;
+
 export interface DadosTopologia {
   locais: LocalRegistro[];
   racks: RackRegistro[];
   switches: SwitchTopologia[];
   patchPanels: PatchPanelTopologia[];
   pontos: PontoTopologia[];
+  dispositivos: DispositivoRegistro[];
 }
 
 export interface TesteCertificacaoRegistro {
@@ -134,6 +155,38 @@ export function excluirRack(id: string) {
 
 export function buscarTopologia() {
   return requisicao<DadosTopologia>("/topologia");
+}
+
+export function buscarPosicoesTopologia() {
+  return requisicao<PosicoesTopologia>("/topologia/layout");
+}
+
+export function salvarPosicoesTopologia(posicoes: PosicoesTopologia) {
+  return requisicao<PosicoesTopologia>("/topologia/layout", {
+    method: "PUT",
+    body: JSON.stringify({ posicoes }),
+  });
+}
+
+export function listarDispositivos() {
+  return requisicao<DispositivoRegistro[]>("/dispositivos");
+}
+
+export function salvarDispositivo(
+  dados: Omit<DispositivoRegistro, "id" | "pontoNome" | "switchNome" | "portaSW">,
+  id?: string,
+) {
+  return requisicao<DispositivoRegistro>(
+    id ? `/dispositivos/${encodeURIComponent(id)}` : "/dispositivos",
+    {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(dados),
+    },
+  );
+}
+
+export function excluirDispositivo(id: string) {
+  return requisicao<void>(`/dispositivos/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function listarSwitches() {

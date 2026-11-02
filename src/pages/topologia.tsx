@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -7,21 +7,26 @@ import {
   MiniMap,
   Position,
   ReactFlow,
+  type NodeChange,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Building2, Info, Network, Server, Waypoints, X } from "lucide-react";
+import { Building2, Info, Network, Pencil, Redo2, Save, Server, Undo2, Waypoints, X } from "lucide-react";
 import Layout from "../components/layout";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "../components/useauth";
 import {
+  buscarPosicoesTopologia,
   buscarTopologia,
+  salvarPosicoesTopologia,
   type DadosTopologia,
+  type PosicoesTopologia,
   type PontoTopologia,
 } from "../components/infraestruturaservice";
 
-type TipoElemento = "escola" | "local" | "rack" | "switch" | "patch-panel" | "ponto";
+type TipoElemento = "escola" | "local" | "rack" | "switch" | "patch-panel" | "ponto" | "dispositivo";
 
 interface DadosNo extends Record<string, unknown> {
   titulo: string;
@@ -48,6 +53,7 @@ function NoTopologia({ id, data }: NodeProps<NoInfraestrutura>) {
     switch: "border-cyan-500/60 bg-slate-900 text-slate-100",
     "patch-panel": "border-indigo-400/60 bg-slate-900 text-slate-100",
     ponto: "border-slate-500/70 bg-slate-800 text-slate-100",
+    dispositivo: "border-emerald-500/70 bg-slate-900 text-slate-100",
   };
 
   return (
@@ -102,15 +108,32 @@ function valorOuNaoInformado(valor: string | number | null | undefined) {
 }
 
 function Topologia() {
+  const { usuario } = useAuth();
+  const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
   const [dados, setDados] = useState<DadosTopologia | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set());
   const [selecionado, setSelecionado] = useState<{ tipo: TipoElemento; id: string } | null>(null);
+  const [posicoes, setPosicoes] = useState<PosicoesTopologia>({});
+  const [posicoesSalvas, setPosicoesSalvas] = useState<PosicoesTopologia>({});
+  const [editandoLayout, setEditandoLayout] = useState(false);
+  const [salvandoLayout, setSalvandoLayout] = useState(false);
+  const [historico, setHistorico] = useState<{ anteriores: PosicoesTopologia[]; futuras: PosicoesTopologia[] }>({
+    anteriores: [],
+    futuras: [],
+  });
+  const posicoesAntesArraste = useRef<{
+    posicoes: PosicoesTopologia;
+    nodePosition: { x: number; y: number };
+  } | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      setDados(await buscarTopologia());
+      const [topologia, layout] = await Promise.all([buscarTopologia(), buscarPosicoesTopologia()]);
+      setDados(topologia);
+      setPosicoes(layout);
+      setPosicoesSalvas(layout);
       setErro(null);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível carregar a topologia.");
@@ -121,10 +144,12 @@ function Topologia() {
 
   useEffect(() => {
     let ativo = true;
-    buscarTopologia()
-      .then((dadosAtuais) => {
+    Promise.all([buscarTopologia(), buscarPosicoesTopologia()])
+      .then(([dadosAtuais, layout]) => {
         if (!ativo) return;
         setDados(dadosAtuais);
+        setPosicoes(layout);
+        setPosicoesSalvas(layout);
         setErro(null);
       })
       .catch((error: unknown) => {
@@ -143,7 +168,7 @@ function Topologia() {
     void carregar();
   }
 
-  const { nodes, edges } = useMemo(() => {
+  const { nodes: nodesBase, edges } = useMemo(() => {
     if (!dados) return { nodes: [] as NoInfraestrutura[], edges: [] as Edge[] };
 
     const nos: NoInfraestrutura[] = [];
@@ -155,10 +180,11 @@ function Topologia() {
       const switchesDoLocal = dados.switches.filter((sw) => sw.localId === local.id);
       const patchPanelsDoLocal = dados.patchPanels.filter((pp) => pp.localId === local.id);
       const pontosDoLocal = dados.pontos.filter((ponto) => ponto.localId === local.id);
-      const totalEquipamentos = switchesDoLocal.length + patchPanelsDoLocal.length;
+      const dispositivosDoLocal = dados.dispositivos.filter((dispositivo) => dispositivo.localId === local.id);
+      const totalEquipamentos = switchesDoLocal.length + patchPanelsDoLocal.length + dispositivosDoLocal.length;
       const expandido = expandidos.has(`local:${local.id}`);
       const linhas = expandido
-        ? Math.max(1, racksDoLocal.length, totalEquipamentos, pontosDoLocal.length)
+        ? Math.max(1, racksDoLocal.length, switchesDoLocal.length + patchPanelsDoLocal.length, pontosDoLocal.length, dispositivosDoLocal.length)
         : 1;
       const altura = Math.max(180, linhas * 125);
       const localY = cursorY + altura / 2;
@@ -269,6 +295,46 @@ function Topologia() {
           });
 
         });
+
+        const dispositivoStep = altura / Math.max(1, dispositivosDoLocal.length);
+        dispositivosDoLocal.forEach((dispositivo, index) => {
+          const dispositivoNodeId = `dispositivo:${dispositivo.id}`;
+          const ponto = dados.pontos.find((item) => item.id === dispositivo.pontoId);
+          const resumoPonto = ponto
+            ? `${ponto.nome} · ${dispositivo.switchNome ?? "Switch não informado"} porta ${dispositivo.portaSW ?? "não informada"}`
+            : "Sem ponto de rede associado";
+          nos.push({
+            id: dispositivoNodeId,
+            type: "infraestrutura",
+            position: { x: 1720, y: cursorY + dispositivoStep * (index + 0.5) },
+            data: {
+              titulo: dispositivo.identificacao,
+              subtitulo: `${dispositivo.tipo} · ${resumoPonto}`,
+              tipo: "dispositivo",
+              aoSelecionar: () => setSelecionado({ tipo: "dispositivo", id: dispositivo.id }),
+            },
+          });
+          if (ponto) {
+            arestas.push({
+              id: `ponto-${ponto.id}-dispositivo-${dispositivo.id}`,
+              source: `ponto:${ponto.id}`,
+              target: dispositivoNodeId,
+              label: "Conexão documentada",
+              type: "smoothstep",
+              markerEnd: { type: MarkerType.ArrowClosed },
+              style: { stroke: "#34d399", strokeWidth: 1.5 },
+              labelStyle: { fill: "#34d399", fontSize: 11 },
+            });
+          } else {
+            arestas.push({
+              id: `${localNodeId}-${dispositivoNodeId}`,
+              source: localNodeId,
+              target: dispositivoNodeId,
+              type: "smoothstep",
+              style: { stroke: "#64748b", strokeWidth: 1.25, strokeDasharray: "4 4" },
+            });
+          }
+        });
       }
       cursorY += altura + 90;
     }
@@ -320,6 +386,86 @@ function Topologia() {
     return { nodes: nos, edges: arestas };
   }, [dados, expandidos]);
 
+  const nodes = useMemo(
+    () => nodesBase.map((node) => ({ ...node, position: posicoes[node.id] ?? node.position })),
+    [nodesBase, posicoes],
+  );
+
+  function iniciarEdicaoLayout() {
+    setHistorico({ anteriores: [], futuras: [] });
+    setEditandoLayout(true);
+    setErro(null);
+  }
+
+  function cancelarEdicaoLayout() {
+    setPosicoes(posicoesSalvas);
+    setHistorico({ anteriores: [], futuras: [] });
+    posicoesAntesArraste.current = null;
+    setEditandoLayout(false);
+  }
+
+  function desfazer() {
+    const anterior = historico.anteriores.at(-1);
+    if (!anterior) return;
+    setPosicoes(anterior);
+    setHistorico({
+      anteriores: historico.anteriores.slice(0, -1),
+      futuras: [...historico.futuras, posicoes],
+    });
+  }
+
+  function refazer() {
+    const futura = historico.futuras.at(-1);
+    if (!futura) return;
+    setPosicoes(futura);
+    setHistorico({
+      anteriores: [...historico.anteriores, posicoes],
+      futuras: historico.futuras.slice(0, -1),
+    });
+  }
+
+  function alterarPosicoes(mudancas: NodeChange<NoInfraestrutura>[]) {
+    if (!editandoLayout) return;
+    setPosicoes((atuais) => {
+      const novas = { ...atuais };
+      for (const mudanca of mudancas) {
+        if (mudanca.type === "position" && mudanca.position) {
+          novas[mudanca.id] = mudanca.position;
+        }
+      }
+      return novas;
+    });
+  }
+
+  function concluirArraste(_evento: MouseEvent | TouchEvent, node: NoInfraestrutura) {
+    const arraste = posicoesAntesArraste.current;
+    posicoesAntesArraste.current = null;
+    if (!arraste ||
+      (arraste.nodePosition.x === node.position.x && arraste.nodePosition.y === node.position.y)) return;
+    const atuais = { ...posicoes, [node.id]: node.position };
+    setPosicoes(atuais);
+    setHistorico((atual) => ({
+      anteriores: [...atual.anteriores, arraste.posicoes],
+      futuras: [],
+    }));
+  }
+
+  async function salvarLayout() {
+    setSalvandoLayout(true);
+    setErro(null);
+    try {
+      const salvo = await salvarPosicoesTopologia(posicoes);
+      setPosicoes(salvo);
+      setPosicoesSalvas(salvo);
+      setHistorico({ anteriores: [], futuras: [] });
+      setEditandoLayout(false);
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível salvar as posições da topologia.");
+    } finally {
+      setSalvandoLayout(false);
+    }
+  }
+
   const detalhe = useMemo(() => {
     if (!dados || !selecionado) return null;
     const { tipo, id } = selecionado;
@@ -330,13 +476,14 @@ function Topologia() {
       const switches = dados.switches.filter((item) => item.localId === id);
       const patchPanels = dados.patchPanels.filter((item) => item.localId === id);
       const pontos = dados.pontos.filter((item) => item.localId === id);
+      const dispositivos = dados.dispositivos.filter((item) => item.localId === id);
       return {
         titulo: local.nome,
         linhas: [
           ["Bloco", local.bloco],
           ["Descrição", valorOuNaoInformado(local.descricao)],
           ["Rack associado", racks.map((rack) => rack.nome).join(", ") || "Não informado"],
-          ["Equipamentos", String(switches.length + patchPanels.length)],
+          ["Equipamentos", String(switches.length + patchPanels.length + dispositivos.length)],
           ["Pontos de rede", String(pontos.length)],
         ],
       };
@@ -393,6 +540,26 @@ function Topologia() {
       };
     }
 
+    if (tipo === "dispositivo") {
+      const dispositivo = dados.dispositivos.find((item) => item.id === id);
+      if (!dispositivo) return null;
+      const local = dados.locais.find((item) => item.id === dispositivo.localId);
+      return {
+        titulo: dispositivo.identificacao,
+        linhas: [
+          ["Tipo", dispositivo.tipo],
+          ["Categoria", dispositivo.categoria === "rede" ? "Dispositivo de rede" : "Equipamento final"],
+          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não informado"],
+          ["Ponto de rede", dispositivo.pontoNome ?? "Não associado"],
+          ["Switch e porta", dispositivo.switchNome && dispositivo.portaSW != null
+            ? `${dispositivo.switchNome} · porta ${dispositivo.portaSW}`
+            : "Não documentados"],
+          ["Endereço IP", "Não informado"],
+          ["Status", dispositivo.status],
+        ],
+      };
+    }
+
     const ponto: PontoTopologia | undefined = dados.pontos.find((item) => item.id === id);
     if (!ponto) return null;
     const local = dados.locais.find((item) => item.id === ponto.localId);
@@ -418,11 +585,41 @@ function Topologia() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Network size={17} />
-            <span>Somente visualização · relações vindas dos cadastros do banco de dados</span>
+            <span>
+              {editandoLayout
+                ? "Modo de edição · altere apenas a organização visual, não os cadastros"
+                : "Modo de visualização · relações vindas dos cadastros do banco de dados"}
+            </span>
           </div>
-          <Button variant="outline" size="sm" onClick={atualizar} disabled={carregando}>
-            Atualizar dados
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {editandoLayout ? (
+              <>
+                <Button variant="outline" size="sm" onClick={desfazer} disabled={!historico.anteriores.length}>
+                  <Undo2 size={15} /> Desfazer
+                </Button>
+                <Button variant="outline" size="sm" onClick={refazer} disabled={!historico.futuras.length}>
+                  <Redo2 size={15} /> Refazer
+                </Button>
+                <Button size="sm" onClick={() => void salvarLayout()} disabled={salvandoLayout}>
+                  <Save size={15} /> {salvandoLayout ? "Salvando..." : "Salvar posições"}
+                </Button>
+                <Button variant="outline" size="sm" onClick={cancelarEdicaoLayout} disabled={salvandoLayout}>
+                  Cancelar edição
+                </Button>
+              </>
+            ) : (
+              <>
+                {podeEditar && (
+                  <Button variant="outline" size="sm" onClick={iniciarEdicaoLayout}>
+                    <Pencil size={15} /> Editar organização
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={atualizar} disabled={carregando}>
+                  Atualizar dados
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
         {erro && (
@@ -447,9 +644,14 @@ function Topologia() {
                 nodeTypes={tiposDeNo}
                 fitView
                 fitViewOptions={{ padding: 0.2 }}
-                nodesDraggable={false}
+                nodesDraggable={editandoLayout}
                 nodesConnectable={false}
                 elementsSelectable={false}
+                onNodesChange={alterarPosicoes}
+                onNodeDragStart={(_evento, node) => {
+                  posicoesAntesArraste.current = { posicoes: { ...posicoes }, nodePosition: node.position };
+                }}
+                onNodeDragStop={concluirArraste}
                 proOptions={{ hideAttribution: true }}
               >
                 <Background color="#334155" gap={24} />
@@ -466,6 +668,7 @@ function Topologia() {
                       case "switch": return "#0891b2";
                       case "patch-panel": return "#4f46e5";
                       case "ponto": return "#475569";
+                      case "dispositivo": return "#059669";
                       default: return "#334155";
                     }
                   }}
@@ -502,10 +705,9 @@ function Topologia() {
 
         {dados && (
           <div className="rounded-lg border border-dashed px-4 py-3 text-xs text-muted-foreground">
-            <h2 className="mb-1 font-medium text-foreground">Equipamentos não posicionados</h2>
-            O banco atual não registra posições visuais individuais. Os equipamentos são organizados automaticamente
-            pelos vínculos de local e rack; arrastar, salvar posições e distinguir itens sem posição dependerá da
-            fase de edição protegida por autenticação técnica.
+            <h2 className="mb-1 font-medium text-foreground">Conexões documentadas</h2>
+            Dispositivos sem ponto associado aparecem vinculados apenas ao local cadastrado, sem uma ligação física presumida.
+            Administradores e gerentes podem reorganizar visualmente os blocos sem alterar os cadastros oficiais.
           </div>
         )}
       </div>

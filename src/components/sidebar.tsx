@@ -8,6 +8,7 @@ import {
   BookCheck,
   Tags,
   FileChartColumnIncreasing,
+  Laptop,
   Settings,
   Waypoints
 } from "lucide-react";
@@ -22,6 +23,7 @@ const menuPrincipal: ItemDeMenu[] = [
   { name: "Patch Panels", icon: Rows3, path: "/patch-panels" },
   { name: "Switches", icon: Router, path: "/switches" },
   { name: "Racks", icon: StretchHorizontal, path: "/racks" },
+  { name: "Dispositivos", icon: Laptop, path: "/dispositivos" },
   { name: "Testes de Certificação", icon: BookCheck, path: "/testes-de-certificacao" },
   { name: "Etiquetas", icon: Tags, path: "/etiquetas" },
   { name: "Relatórios", icon: FileChartColumnIncreasing, path: "/relatorios" }
