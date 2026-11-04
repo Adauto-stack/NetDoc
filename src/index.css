@@ -165,6 +165,10 @@
     min-height: 0 !important;
   }
 
+  [data-slot="card"]:has(.print-area) {
+    overflow: visible !important;
+  }
+
   body * {
     visibility: hidden !important;
   }
@@ -185,6 +189,14 @@
     margin: 0 !important;
     padding: 0 !important;
     color: #000 !important;
+  }
+
+  .print-area .no-print {
+    display: none !important;
+  }
+
+  .print-area[data-print-mode="selected"] .print-label:not(.print-include) {
+    display: none !important;
   }
 
   .print-area .print-label {

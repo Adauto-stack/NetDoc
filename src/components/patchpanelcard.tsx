@@ -2,11 +2,32 @@ import { Card } from "@/components/ui/card";
 import type { PatchPanelView } from "./inventarioviews";
 import { calcularPercentual, corDaBarra } from "./patchpanelutils";
 
-function PatchPanelCard({ nome, rack, local, portasUsadas, portasTotal, categoria }: PatchPanelView) {
+function PatchPanelCard({
+  nome,
+  rack,
+  local,
+  portasUsadas,
+  portasTotal,
+  categoria,
+  selecionado = false,
+  aoSelecionar,
+}: PatchPanelView & { selecionado?: boolean; aoSelecionar?: () => void }) {
   const percentual = calcularPercentual(portasUsadas, portasTotal);
 
   return (
-    <Card className="p-5">
+    <Card
+      className={`${aoSelecionar ? "cursor-pointer transition-shadow hover:shadow-md" : ""} p-5 ${selecionado ? "ring-2 ring-blue-500" : ""}`}
+      role={aoSelecionar ? "button" : undefined}
+      tabIndex={aoSelecionar ? 0 : undefined}
+      aria-pressed={aoSelecionar ? selecionado : undefined}
+      onClick={aoSelecionar}
+      onKeyDown={aoSelecionar ? (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          aoSelecionar();
+        }
+      } : undefined}
+    >
       <div className="flex items-center justify-between mb-1">
         <span className="text-blue-600 font-semibold text-lg">{nome}</span>
         <span className="bg-slate-100 text-slate-600 text-xs font-medium px-2 py-1 rounded-md">

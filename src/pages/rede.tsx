@@ -14,12 +14,15 @@ import type { PontoAdmin } from "../components/pontosadmindata";
 import StatusBadge from "../components/statusbadge";
 import CategoriaBadge from "../components/categoriabadge";
 import { useAuth } from "../components/useauth";
+import { DetalhePontoSelecionado } from "../components/detalhesinfraestrutura";
 
 function Rede() {
   const { usuario } = useAuth();
   const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
   const { pontos, switches, patchPanels, locais, excluirPonto, carregando, erroCarregamento } = useEquipamentos();
   const [erro, setErro] = useState<string | null>(null);
+  const [pontoSelecionadoId, setPontoSelecionadoId] = useState<string | null>(null);
+  const pontoSelecionado = pontos.find((ponto) => ponto.id === pontoSelecionadoId);
 
   // Os pontos guardam o id do equipamento; o nome exibido vem do cadastro atual
   const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
@@ -65,7 +68,16 @@ function Rede() {
             <tbody>
               {pontos.map((ponto) => (
                 <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
-                  <td className="py-3 pr-4 font-medium text-blue-600">{ponto.id}</td>
+                  <td className="py-3 pr-4">
+                    <button
+                      type="button"
+                      className="font-medium text-blue-600 hover:underline"
+                      aria-expanded={pontoSelecionadoId === ponto.id}
+                      onClick={() => setPontoSelecionadoId((id) => id === ponto.id ? null : ponto.id)}
+                    >
+                      {ponto.id}
+                    </button>
+                  </td>
                   <td className="py-3 pr-4">{locais.find((local) => local.id === ponto.localId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">{nomePatchPanel(ponto.patchPanelId)}</td>
                   <td className="py-3 pr-4">{ponto.portaPP}</td>
@@ -88,6 +100,7 @@ function Rede() {
               ))}
             </tbody>
           </table>
+          {pontoSelecionado && <DetalhePontoSelecionado ponto={pontoSelecionado} aoFechar={() => setPontoSelecionadoId(null)} />}
         </CardContent>
       </Card>
     </div>

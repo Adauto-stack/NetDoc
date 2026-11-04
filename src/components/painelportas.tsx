@@ -43,6 +43,10 @@ function PainelPortas({
       aoClicarOcupada?.(numero, ponto);
       return;
     }
+    if (!modoSelecao && ponto && aoClicarOcupada) {
+      aoClicarOcupada(numero, ponto);
+      return;
+    }
     aoSelecionar(numero);
   }
 

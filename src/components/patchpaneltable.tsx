@@ -8,7 +8,13 @@ import {
 import { useInventario } from "./useinventario";
 import { calcularPercentual, corDaBarra } from "./patchpanelutils";
 
-function PatchPanelTable() {
+function PatchPanelTable({
+  equipamentoSelecionadoId,
+  aoSelecionar,
+}: {
+  equipamentoSelecionadoId: string | null;
+  aoSelecionar: (id: string) => void;
+}) {
   const { patchPanels } = useInventario();
 
   if (patchPanels.length === 0) return null;
@@ -38,7 +44,14 @@ function PatchPanelTable() {
               return (
                 <tr key={pp.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4">
-                    <span className="text-blue-600 font-medium">{pp.nome}</span>
+                    <button
+                      type="button"
+                      className="font-medium text-blue-600 hover:underline"
+                      aria-expanded={equipamentoSelecionadoId === pp.id}
+                      onClick={() => aoSelecionar(pp.id)}
+                    >
+                      {pp.nome}
+                    </button>
                   </td>
                   <td className="py-3 pr-4">{pp.rack}</td>
                   <td className="py-3 pr-4">{pp.local}</td>

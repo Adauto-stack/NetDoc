@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Card,
   CardHeader,
@@ -9,9 +10,14 @@ import { useInventario } from "./useinventario";
 import StatusBadge from "./statusbadge";
 import CategoriaBadge from "./categoriabadge";
 import EstadoVazio from "./estadovazio";
+import { useEquipamentos } from "./equipamentoscontexto";
+import { DetalhePontoSelecionado } from "./detalhesinfraestrutura";
 
 function PontosDeRedeTable() {
   const { linhasDePontos } = useInventario();
+  const { pontos } = useEquipamentos();
+  const [pontoSelecionadoId, setPontoSelecionadoId] = useState<string | null>(null);
+  const pontoSelecionado = pontos.find((item) => item.id === pontoSelecionadoId);
 
   return (
     <Card className="p-6 m-5">
@@ -43,7 +49,14 @@ function PontosDeRedeTable() {
               {linhasDePontos.map((ponto) => (
                 <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4">
-                    <span className="text-blue-600 font-medium">{ponto.id}</span>
+                    <button
+                      type="button"
+                      className="font-medium text-blue-600 hover:underline"
+                      aria-expanded={pontoSelecionadoId === ponto.id}
+                      onClick={() => setPontoSelecionadoId((id) => id === ponto.id ? null : ponto.id)}
+                    >
+                      {ponto.id}
+                    </button>
                   </td>
                   <td className="py-3 pr-4">{ponto.local}</td>
                   <td className="py-3 pr-4">{ponto.patchPanel}</td>
@@ -61,6 +74,7 @@ function PontosDeRedeTable() {
             </tbody>
           </table>
         )}
+        {pontoSelecionado && <DetalhePontoSelecionado ponto={pontoSelecionado} aoFechar={() => setPontoSelecionadoId(null)} />}
       </CardContent>
     </Card>
   );

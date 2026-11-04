@@ -17,12 +17,14 @@ import {
   pontosPorPortaDoPatchPanel,
   pontosPorPortaDoSwitch,
 } from "../components/equipamentoshelpers";
+import { DetalheEquipamentoSelecionado } from "../components/detalhesinfraestrutura";
 
 function Equipamentos() {
   const { usuario } = useAuth();
   const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
   const { switches, patchPanels, pontos, racks, locais, excluirSwitch, excluirPatchPanel, carregando, erroCarregamento } = useEquipamentos();
   const [erro, setErro] = useState<string | null>(null);
+  const [equipamentoSelecionado, setEquipamentoSelecionado] = useState<{ tipo: "switch" | "patch"; id: string } | null>(null);
 
   async function remover(descricao: string, executar: () => Promise<{ ok: boolean; erros?: { geral?: string } }>) {
     if (!window.confirm(`Excluir ${descricao}? Esta ação não pode ser desfeita.`)) return;
@@ -65,7 +67,18 @@ function Equipamentos() {
             <tbody>
               {switches.map((sw) => (
                 <tr key={sw.id} className="border-b last:border-0 hover:bg-muted/40">
-                  <td className="py-3 pr-4 font-medium text-blue-600">{sw.nome}</td>
+                  <td className="py-3 pr-4">
+                    <button
+                      type="button"
+                      className="font-medium text-blue-600 hover:underline"
+                      aria-expanded={equipamentoSelecionado?.tipo === "switch" && equipamentoSelecionado.id === sw.id}
+                      onClick={() => setEquipamentoSelecionado((atual) =>
+                        atual?.tipo === "switch" && atual.id === sw.id ? null : { tipo: "switch", id: sw.id },
+                      )}
+                    >
+                      {sw.nome}
+                    </button>
+                  </td>
                   <td className="py-3 pr-4">{sw.modelo}</td>
                   <td className="py-3 pr-4">{racks.find((rack) => rack.id === sw.rackId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === sw.rackId)?.localId)?.nome ?? "Não informado"}</td>
@@ -88,6 +101,13 @@ function Equipamentos() {
               ))}
             </tbody>
           </table>
+          {equipamentoSelecionado?.tipo === "switch" && (
+            <DetalheEquipamentoSelecionado
+              tipo="switch"
+              equipamentoId={equipamentoSelecionado.id}
+              aoFechar={() => setEquipamentoSelecionado(null)}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -116,7 +136,18 @@ function Equipamentos() {
             <tbody>
               {patchPanels.map((pp) => (
                 <tr key={pp.id} className="border-b last:border-0 hover:bg-muted/40">
-                  <td className="py-3 pr-4 font-medium text-blue-600">{pp.nome}</td>
+                  <td className="py-3 pr-4">
+                    <button
+                      type="button"
+                      className="font-medium text-blue-600 hover:underline"
+                      aria-expanded={equipamentoSelecionado?.tipo === "patch" && equipamentoSelecionado.id === pp.id}
+                      onClick={() => setEquipamentoSelecionado((atual) =>
+                        atual?.tipo === "patch" && atual.id === pp.id ? null : { tipo: "patch", id: pp.id },
+                      )}
+                    >
+                      {pp.nome}
+                    </button>
+                  </td>
                   <td className="py-3 pr-4">{racks.find((rack) => rack.id === pp.rackId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === pp.rackId)?.localId)?.nome ?? "Não informado"}</td>
                   <td className="py-3 pr-4">
@@ -136,6 +167,13 @@ function Equipamentos() {
               ))}
             </tbody>
           </table>
+          {equipamentoSelecionado?.tipo === "patch" && (
+            <DetalheEquipamentoSelecionado
+              tipo="patch"
+              equipamentoId={equipamentoSelecionado.id}
+              aoFechar={() => setEquipamentoSelecionado(null)}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Card,
   CardHeader,
@@ -9,9 +10,11 @@ import { useInventario } from "./useinventario";
 import { calcularPercentual, corDaBarra } from "./switchutils";
 import SwitchStatusBadge from "./switchstatusbadge";
 import EstadoVazio from "./estadovazio";
+import { DetalheEquipamentoSelecionado } from "./detalhesinfraestrutura";
 
 function SwitchTable() {
   const { switches } = useInventario();
+  const [switchSelecionadoId, setSwitchSelecionadoId] = useState<string | null>(null);
 
   return (
     <Card className="p-6 m-5">
@@ -44,7 +47,14 @@ function SwitchTable() {
                 return (
                   <tr key={sw.id} className="border-b last:border-0 hover:bg-muted/40">
                     <td className="py-3 pr-4">
-                      <span className="text-blue-600 font-medium">{sw.nome}</span>
+                      <button
+                        type="button"
+                        className="font-medium text-blue-600 hover:underline"
+                        aria-expanded={switchSelecionadoId === sw.id}
+                        onClick={() => setSwitchSelecionadoId((id) => id === sw.id ? null : sw.id)}
+                      >
+                        {sw.nome}
+                      </button>
                     </td>
                     <td className="py-3 pr-4">{sw.modelo}</td>
                     <td className="py-3 pr-4">{sw.rack}</td>
@@ -74,6 +84,13 @@ function SwitchTable() {
               })}
             </tbody>
           </table>
+        )}
+        {switchSelecionadoId && (
+          <DetalheEquipamentoSelecionado
+            tipo="switch"
+            equipamentoId={switchSelecionadoId}
+            aoFechar={() => setSwitchSelecionadoId(null)}
+          />
         )}
       </CardContent>
     </Card>
