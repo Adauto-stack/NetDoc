@@ -11,7 +11,7 @@ import EtiquetaGrid from "./etiquetagrid";
 function EtiquetaPainel() {
   return (
     <Card className="p-6 m-5">
-      <CardHeader className="p-0 mb-6 flex flex-row items-center justify-between space-y-0">
+      <CardHeader className="no-print p-0 mb-6 flex flex-row items-center justify-between space-y-0">
         <div>
           <CardTitle>Pré-visualização de etiquetas</CardTitle>
           <CardDescription>Formato: PONTO / PATCH PANEL-PORTA / SWITCH-PORTA</CardDescription>

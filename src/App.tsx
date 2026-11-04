@@ -6,6 +6,7 @@ import { EquipamentosProvider } from "./components/equipamentosprovider";
 import { TemaProvider } from "./components/temaprovider";
 import Dashboard from "./pages/Dashboard";
 import PontosDeRede from "./pages/PontosDeRede";
+import PontoRedeDetalhe from "./pages/PontoRedeDetalhe";
 import PatchPanels from "./pages/PatchPanels";
 import Switches from "./pages/Switches";
 import Racks from "./pages/Racks";
@@ -104,6 +105,7 @@ function Aplicacao() {
               <div className="min-w-0 overflow-x-clip">
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
+                  <Route path="/pontos-de-rede/:id" element={<PontoRedeDetalhe />} />
                   <Route path="/pontos-de-rede" element={<PontosDeRede />} />
                   <Route
                     path="/dispositivos"

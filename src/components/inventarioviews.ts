@@ -75,6 +75,7 @@ export interface LinhaDeLaudo {
 }
 
 export interface EtiquetaView {
+  dbId: string;
   ponto: string;
   local: string;
   patchPanelPorta: string;
@@ -159,6 +160,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
   }));
 
   const etiquetas: EtiquetaView[] = pontos.map((ponto) => ({
+    dbId: ponto.dbId ?? ponto.id,
     ponto: ponto.id,
     local: nomeDoLocal(ponto.localId, locais),
     patchPanelPorta: `${nomePatchPanel(ponto.patchPanelId)}-${doisDigitos(ponto.portaPP)}`,

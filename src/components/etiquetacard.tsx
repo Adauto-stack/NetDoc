@@ -1,19 +1,30 @@
-import { QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import type { EtiquetaView } from "./inventarioviews";
 
-function EtiquetaCard({ ponto, local, patchPanelPorta, switchPorta, categoria }: EtiquetaView) {
+function EtiquetaCard({ dbId, ponto, local, patchPanelPorta, switchPorta, categoria }: EtiquetaView) {
+  const urlDoPonto = new URL(
+    `/pontos-de-rede/${encodeURIComponent(dbId)}`,
+    window.location.origin,
+  ).toString();
+
   return (
-    <div className="border border-dashed border-slate-300 rounded-xl p-4 flex items-start justify-between">
-      <div>
-        <p className="font-bold">{ponto}</p>
-        <p className="text-sm text-muted-foreground mb-2">{local}</p>
-        <p className="text-sm">
+    <div className="print-label flex items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 p-4">
+      <div className="min-w-0">
+        <p className="print-label-code font-bold">{ponto}</p>
+        <p className="print-label-text mb-2 text-sm text-muted-foreground">{local}</p>
+        <p className="print-label-text text-sm">
           {patchPanelPorta} <span className="text-muted-foreground">→</span> {switchPorta}
         </p>
-        <p className="text-sm text-blue-600 font-medium">{categoria}</p>
+        <p className="print-label-text text-sm font-medium text-blue-600">{categoria}</p>
       </div>
-
-      <QrCode className="text-slate-400 shrink-0" size={40} strokeWidth={1.5} />
+      <a
+        href={urlDoPonto}
+        className="print-qr shrink-0"
+        aria-label={`Abrir informações de ${ponto}`}
+        title={`Informações de ${ponto}`}
+      >
+        <QRCodeSVG value={urlDoPonto} size={88} level="M" includeMargin />
+      </a>
     </div>
   );
 }
