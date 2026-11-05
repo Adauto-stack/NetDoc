@@ -61,6 +61,37 @@ html.dark .topologia-flow .react-flow__minimap {
   box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
 }
 
+.topologia-flow .react-flow__node {
+  animation: topologia-aparecer 260ms ease-out both;
+}
+
+.topologia-flow .react-flow__edge {
+  animation: topologia-conectar 220ms ease-out both;
+}
+
+@keyframes topologia-aparecer {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes topologia-conectar {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topologia-flow .react-flow__node,
+  .topologia-flow .react-flow__edge {
+    animation: none;
+  }
+}
+
 /* ---------- Parte 2: cores fixas do app ---------- */
 
 /* fundo da página e barra superior do celular */

@@ -139,6 +139,7 @@ function Topologia() {
   const [erro, setErro] = useState<string | null>(null);
   const [nosDoFluxo, setNosDoFluxo] = useState<NoInfraestrutura[]>([]);
   const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set());
+  const [solicitacaoFoco, setSolicitacaoFoco] = useState<{ localNodeId: string; token: number } | null>(null);
   const [selecionado, setSelecionado] = useState<{ tipo: TipoElemento; id: string } | null>(null);
   const [posicoes, setPosicoes] = useState<PosicoesTopologia>({});
   const [posicoesSalvas, setPosicoesSalvas] = useState<PosicoesTopologia>({});
@@ -149,6 +150,8 @@ function Topologia() {
     futuras: [],
   });
   const nosDoFluxoRef = useRef<NoInfraestrutura[]>([]);
+  const ajustarFocoRef = useRef<(nos: NoInfraestrutura[]) => void>(() => undefined);
+  const focoAplicadoRef = useRef(0);
   const posicoesAntesArraste = useRef<{
     posicoes: PosicoesTopologia;
     nodePosition: { x: number; y: number };
@@ -198,6 +201,22 @@ function Topologia() {
     void carregar();
   }
 
+  const alternarExpansao = useCallback((localNodeId: string) => {
+    const expandir = !expandidos.has(localNodeId);
+    if (expandir) {
+      setSolicitacaoFoco((atual) => ({
+        localNodeId,
+        token: (atual?.token ?? 0) + 1,
+      }));
+    }
+    setExpandidos((atuais) => {
+      const proximo = new Set(atuais);
+      if (proximo.has(localNodeId)) proximo.delete(localNodeId);
+      else proximo.add(localNodeId);
+      return proximo;
+    });
+  }, [expandidos]);
+
   const { nodes: nodesBase, edges } = useMemo(() => {
     if (!dados) return { nodes: [] as NoInfraestrutura[], edges: [] as Edge[] };
 
@@ -231,12 +250,7 @@ function Topologia() {
           expansivel: true,
           expandido,
           aoSelecionar: () => setSelecionado({ tipo: "local", id: local.id }),
-          aoExpandir: () => setExpandidos((atual) => {
-            const proximo = new Set(atual);
-            if (proximo.has(localNodeId)) proximo.delete(localNodeId);
-            else proximo.add(localNodeId);
-            return proximo;
-          }),
+          aoExpandir: () => alternarExpansao(localNodeId),
         },
       });
       arestas.push({
@@ -414,7 +428,7 @@ function Topologia() {
     });
 
     return { nodes: nos, edges: arestas };
-  }, [dados, expandidos]);
+  }, [alternarExpansao, dados, expandidos]);
 
   const nodes = useMemo(() => {
     const nosAtuais = new Map(nosDoFluxo.map((node) => [node.id, node]));
@@ -426,6 +440,30 @@ function Topologia() {
         : { ...node, data, position: posicoes[node.id] ?? node.position };
     });
   }, [editandoLayout, nodesBase, nosDoFluxo, posicoes]);
+
+  useEffect(() => {
+    if (!solicitacaoFoco || !dados || focoAplicadoRef.current === solicitacaoFoco.token) return;
+    const { localNodeId, token } = solicitacaoFoco;
+    if (!expandidos.has(localNodeId)) return;
+
+    const localId = localNodeId.slice("local:".length);
+    const idsDoLocal = new Set([
+      localNodeId,
+      ...dados.racks.filter((rack) => rack.localId === localId).map((rack) => `rack:${rack.id}`),
+      ...dados.switches.filter((sw) => sw.localId === localId).map((sw) => `switch:${sw.id}`),
+      ...dados.patchPanels.filter((patchPanel) => patchPanel.localId === localId).map((patchPanel) => `patch-panel:${patchPanel.id}`),
+      ...dados.pontos.filter((ponto) => ponto.localId === localId).map((ponto) => `ponto:${ponto.id}`),
+      ...dados.dispositivos.filter((dispositivo) => dispositivo.localId === localId).map((dispositivo) => `dispositivo:${dispositivo.id}`),
+    ]);
+    const nosDoLocal = nodes.filter((node) => idsDoLocal.has(node.id));
+    if (nosDoLocal.length === 0) return;
+
+    focoAplicadoRef.current = token;
+    const frame = requestAnimationFrame(() => {
+      ajustarFocoRef.current(nosDoLocal);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [dados, expandidos, nodes, solicitacaoFoco]);
 
   function iniciarEdicaoLayout() {
     setHistorico({ anteriores: [], futuras: [] });
@@ -486,11 +524,9 @@ function Topologia() {
   }
 
   function alterarPosicoes(mudancas: NodeChange<NoInfraestrutura>[]) {
-    setNosDoFluxo((atuais) => {
-      const atualizados = applyNodeChanges(mudancas, atuais.length ? atuais : nodes);
-      nosDoFluxoRef.current = atualizados;
-      return atualizados;
-    });
+    const atualizados = applyNodeChanges(mudancas, nodes);
+    nosDoFluxoRef.current = atualizados;
+    setNosDoFluxo(atualizados);
   }
 
   function concluirArraste(_evento: MouseEvent | TouchEvent, node: NoInfraestrutura) {
@@ -707,6 +743,11 @@ function Topologia() {
             <div className="min-h-[65vh] min-w-0 flex-1 overflow-hidden rounded-xl border bg-slate-950/70">
               <ReactFlow
                 className="topologia-flow"
+                onInit={(instancia) => {
+                  ajustarFocoRef.current = (nos) => {
+                    void instancia.fitView({ nodes: nos, padding: 0.25, duration: 350 });
+                  };
+                }}
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={tiposDeNo}
