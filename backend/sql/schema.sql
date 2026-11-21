@@ -162,6 +162,7 @@ create table usuarios (
   email      text not null unique,
   cargo      text not null check (cargo in ('administrador', 'gerente', 'visualizador')),
   ativo      boolean not null default true,
+  ultima_atividade_em timestamptz not null default now(),
   criado_em  timestamptz not null default now()
 );
 

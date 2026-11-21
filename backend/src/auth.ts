@@ -10,11 +10,9 @@ export interface UsuarioAutenticado {
   cargo: Cargo;
 }
 
-declare global {
-  namespace Express {
-    interface Request {
-      usuario?: UsuarioAutenticado;
-    }
+declare module "express-serve-static-core" {
+  interface Request {
+    usuario?: UsuarioAutenticado;
   }
 }
 
@@ -88,16 +86,20 @@ export async function consultarPerfil(id: string): Promise<UsuarioAutenticado | 
 export async function atualizarSessao(req: Request, res: Response) {
   let accessToken = obterCookie(req, "netdoc_access");
   const refreshToken = obterCookie(req, "netdoc_refresh");
-  if (!accessToken) return null;
+  if (!accessToken && !refreshToken) return null;
 
-  let usuarioAuth = await buscarUsuarioAuth(accessToken);
+  let usuarioAuth = accessToken ? await buscarUsuarioAuth(accessToken) : null;
   if (!usuarioAuth && refreshToken) {
     const refreshed = await requisitarAuth("/token?grant_type=refresh_token", {
       method: "POST",
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
     if (refreshed.ok) {
-      const session = await refreshed.json() as { access_token: string; refresh_token: string };
+      const session = await refreshed.json() as { access_token?: string; refresh_token?: string };
+      if (!session.access_token || !session.refresh_token) {
+        limparCookies(res);
+        return null;
+      }
       accessToken = session.access_token;
       definirCookies(res, session.access_token, session.refresh_token);
       usuarioAuth = await buscarUsuarioAuth(accessToken);
@@ -107,9 +109,29 @@ export async function atualizarSessao(req: Request, res: Response) {
     limparCookies(res);
     return null;
   }
-  const perfil = await consultarPerfil(usuarioAuth.id);
-  if (!perfil) limparCookies(res);
-  return perfil;
+  const atividade = await pool.query(
+    `UPDATE usuarios
+     SET ultima_atividade_em = now()
+     WHERE id = $1 AND ativo = true
+       AND ultima_atividade_em >= now() - interval '14 days'
+     RETURNING id`,
+    [usuarioAuth.id],
+  );
+  if (!atividade.rowCount) {
+    if (accessToken) {
+      try {
+        await requisitarAuth("/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+      } catch (error) {
+        console.error("Erro ao revogar sessão expirada por inatividade:", error);
+      }
+    }
+    limparCookies(res);
+    return null;
+  }
+  return consultarPerfil(usuarioAuth.id);
 }
 
 export async function exigirUsuario(req: Request, res: Response, next: NextFunction) {

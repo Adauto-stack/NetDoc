@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Cable, Eye, EyeOff, LoaderCircle, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "../components/useauth";
@@ -6,10 +6,18 @@ import { useAuth } from "../components/useauth";
 type Modo = "login" | "cadastro" | "codigo" | "recuperacao" | "nova-senha";
 
 export default function Acesso() {
-  const { iniciarLogin, iniciarCadastro, solicitarRecuperacao, redefinirSenha, verificarCodigo } = useAuth();
+  const {
+    iniciarLogin,
+    iniciarCadastro,
+    solicitarRecuperacao,
+    redefinirSenha,
+    verificarCodigo,
+    contaLembrada,
+    limparContaLembrada,
+  } = useAuth();
   const [modo, setModo] = useState<Modo>("login");
   const [nome, setNome] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(contaLembrada?.email ?? "");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -18,6 +26,20 @@ export default function Acesso() {
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [sessaoExpirada, setSessaoExpirada] = useState(false);
+
+  useEffect(() => {
+    if (!contaLembrada) return;
+    const atualizarExpiracao = () => {
+      setSessaoExpirada(Date.now() - contaLembrada.ultimaAtividade >= 14 * 24 * 60 * 60 * 1000);
+    };
+    const inicializacao = window.setTimeout(atualizarExpiracao, 0);
+    const intervalo = window.setInterval(atualizarExpiracao, 60_000);
+    return () => {
+      window.clearTimeout(inicializacao);
+      window.clearInterval(intervalo);
+    };
+  }, [contaLembrada]);
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,10 +56,7 @@ export default function Acesso() {
         setModo("codigo");
       } else if (modo === "login") {
         await iniciarLogin(email, senha);
-        setFluxo("login");
-        setCodigo("");
-        setMensagem("Senha confirmada. Digite o código de oito dígitos enviado para seu e-mail.");
-        setModo("codigo");
+        return;
       } else {
         await solicitarRecuperacao(email);
         setCodigo("");
@@ -130,6 +149,35 @@ export default function Acesso() {
             <p className="text-xs text-muted-foreground">E.E.E.P Rita Aguiar Barbosa</p>
           </div>
         </div>
+
+        {modo === "login" && contaLembrada && (
+          <div className="mb-5 rounded-xl border border-blue-500/30 bg-blue-500/5 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{contaLembrada.nome}</p>
+                <p className="mt-0.5 truncate text-sm text-muted-foreground">{contaLembrada.email}</p>
+                {sessaoExpirada ? (
+                  <p className="mt-2 text-xs font-medium text-amber-600">Sessão expirada por inatividade. Digite sua senha para entrar novamente.</p>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">Conta lembrada neste navegador.</p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="shrink-0 text-xs font-medium text-blue-600 hover:underline"
+                onClick={() => {
+                  limparContaLembrada();
+                  setEmail("");
+                  setSenha("");
+                  setErro(null);
+                  setMensagem(null);
+                }}
+              >
+                Trocar conta
+              </button>
+            </div>
+          </div>
+        )}
 
         {modo === "codigo" ? (
           <>

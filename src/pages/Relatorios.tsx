@@ -77,7 +77,6 @@ export default function Relatorios() {
   const [mensagem, setMensagem] = useState<string | null>(null);
 
   const carregarResumo = useCallback(async () => {
-    setCarregando(true);
     try {
       setResposta(await jsonApi<RespostaInicial>("/api/relatorios"));
       setErro(null);
@@ -93,11 +92,30 @@ export default function Relatorios() {
   }, []);
 
   useEffect(() => {
-    void carregarResumo();
-    void carregarSalvos().catch((error: unknown) => {
-      setErro(error instanceof Error ? error.message : "Não foi possível carregar os documentos salvos.");
-    });
-  }, [carregarResumo, carregarSalvos]);
+    let ativo = true;
+    void jsonApi<RespostaInicial>("/api/relatorios")
+      .then((dados) => {
+        if (!ativo) return;
+        setResposta(dados);
+        setErro(null);
+      })
+      .catch((error: unknown) => {
+        if (ativo) setErro(error instanceof Error ? error.message : "Não foi possível carregar os relatórios.");
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+    void jsonApi<VersaoDocumento[]>("/api/relatorios/salvos")
+      .then((dados) => {
+        if (ativo) setSalvos(dados);
+      })
+      .catch((error: unknown) => {
+        if (ativo) setErro(error instanceof Error ? error.message : "Não foi possível carregar os documentos salvos.");
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   async function acessar(tipo: TipoRelatorio) {
     setSelecionado(tipo);

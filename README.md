@@ -2,7 +2,7 @@
 
 ## Autenticação e configuração de usuários
 
-A autenticação de e-mail usa o Supabase Auth; os perfis e cargos do NetDocs ficam no PostgreSQL. Aplique uma vez o script `backend/sql/migrations/001_authentication.sql` no SQL Editor do projeto Supabase antes de iniciar o backend com autenticação.
+A autenticação usa o Supabase Auth; os perfis e cargos do NetDocs ficam no PostgreSQL. Aplique `backend/sql/migrations/001_authentication.sql` e `backend/sql/migrations/003_session_inactivity.sql` no SQL Editor do projeto Supabase antes de iniciar ou atualizar o backend com autenticação.
 
 No arquivo local `backend/.env`, configure:
 
@@ -18,9 +18,11 @@ Use a URL HTTPS do projeto em `SUPABASE_URL`, não a URI PostgreSQL. Mantenha a 
 No painel Supabase:
 
 1. Em **Authentication → Providers → Email**, habilite autenticação por e-mail e confirmação de e-mail.
-2. Em **Authentication → Email Templates**, configure os modelos de confirmação de cadastro, código de acesso e recuperação de senha para exibir `{{ .Token }}`. O sistema aceita códigos numéricos de oito dígitos, conforme o template do Supabase.
+2. Em **Authentication → Email Templates**, configure os modelos de confirmação de cadastro e recuperação de senha para exibir `{{ .Token }}`. O sistema aceita códigos numéricos de oito dígitos, conforme o template do Supabase. O login normal valida diretamente a senha e não envia código por e-mail.
 3. Configure um SMTP próprio em **Authentication → SMTP Settings** para que os e-mails cheguem aos usuários em produção; o envio padrão do Supabase pode ter restrições de destinatário e volume.
 4. Inicie a aplicação. O botão **Criar conta** fica sempre disponível. A primeira pessoa a concluir o cadastro quando não há administrador será promovida a administradora. Cadastros públicos posteriores recebem o cargo Visualizador, podendo consultar o sistema; um administrador poderá promovê-los na área Usuários. A conta só é criada no NetDocs depois da confirmação do e-mail.
+
+As sessões encerram após 14 dias sem atividade autenticada. O usuário pode entrar novamente com e-mail e senha; a sessão será renovada sem código por e-mail. O navegador local lembra apenas nome, e-mail e data da última atividade (nunca senha ou tokens); **Trocar conta** remove esse cartão deste navegador. O fluxo **Esqueceu a senha?** continua enviando código de recuperação.
 
 Se o cadastro retornar que o Supabase não conseguiu enviar o e-mail de confirmação, confira em **Authentication → SMTP Settings** se o SMTP do Resend está habilitado e preenchido com os dados corretos, se o domínio do remetente está verificado no Resend e se o endereço de remetente configurado pertence a esse domínio. Consulte também **Authentication → Logs** no Supabase. Não repita o cadastro imediatamente: verifique primeiro se a conta já apareceu em **Authentication → Users**; se estiver criada, use o fluxo apropriado para reenviar o código ou confirmar a conta em vez de criar outra.
 

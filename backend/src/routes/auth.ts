@@ -170,31 +170,40 @@ router.post("/login", async (req, res) => {
     return res.status(400).json({ mensagem: "Informe e-mail e senha." });
   }
   try {
-    const passwordCheck = await requisitarAuth("/token?grant_type=password", {
+    const response = await requisitarAuth("/token?grant_type=password", {
       method: "POST",
       body: JSON.stringify({ email: email.trim().toLowerCase(), password: senha }),
     });
-    if (!passwordCheck.ok) {
+    const session = await respostaAuth(response) as {
+      access_token?: string;
+      refresh_token?: string;
+      user?: { id?: string };
+    };
+    if (!response.ok || !session.access_token || !session.refresh_token || !session.user?.id) {
       return res.status(401).json({ mensagem: "E-mail ou senha inválidos." });
     }
-    const passwordSession = await passwordCheck.json() as { access_token?: string };
-    if (passwordSession.access_token) {
+    const perfil = await consultarPerfil(session.user.id);
+    if (!perfil) {
       await requisitarAuth("/logout", {
         method: "POST",
-        headers: { Authorization: `Bearer ${passwordSession.access_token}` },
+        headers: { Authorization: `Bearer ${session.access_token}` },
       });
+      return res.status(403).json({ mensagem: "Esta conta não possui acesso ao NetDocs." });
     }
-
-    const otpResponse = await requisitarAuth("/otp", {
-      method: "POST",
-      body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: false }),
-    });
-    if (!otpResponse.ok) {
-      const details = await otpResponse.json() as { msg?: string; message?: string };
-      console.error("Supabase não enviou o código de login:", details.msg ?? details.message);
-      return res.status(502).json({ mensagem: "A senha foi aceita, mas não foi possível enviar o código. Tente novamente." });
+    const atividade = await pool.query(
+      `UPDATE usuarios SET ultima_atividade_em = now()
+       WHERE id = $1 AND ativo = true RETURNING id`,
+      [session.user.id],
+    );
+    if (!atividade.rowCount) {
+      await requisitarAuth("/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      return res.status(403).json({ mensagem: "Esta conta não possui acesso ao NetDocs." });
     }
-    return res.status(202).json({ mensagem: "Enviamos um código de verificação para seu e-mail.", modo: "login" });
+    definirCookies(res, session.access_token, session.refresh_token);
+    return res.json({ data: perfil });
   } catch (error) {
     console.error("Erro ao iniciar login:", error);
     return res.status(502).json({ mensagem: "Não foi possível iniciar o login com o serviço de autenticação." });
@@ -274,6 +283,9 @@ router.post("/verify", async (req, res) => {
   }
   if (modo !== "cadastro" && modo !== "login") {
     return res.status(400).json({ mensagem: "Fluxo de verificação inválido." });
+  }
+  if (modo === "login") {
+    return res.status(400).json({ mensagem: "Entre com e-mail e senha; não é necessário um código por e-mail." });
   }
   try {
     const response = await requisitarAuth("/verify", {
@@ -370,6 +382,10 @@ router.post("/verify", async (req, res) => {
 
     const perfil = await consultarPerfil(session.user.id);
     if (!perfil) return res.status(403).json({ mensagem: "Esta conta não possui acesso ao NetDocs." });
+    await pool.query(
+      "UPDATE usuarios SET ultima_atividade_em = now() WHERE id = $1 AND ativo = true",
+      [session.user.id],
+    );
     definirCookies(res, session.access_token, session.refresh_token);
     return res.json({ data: perfil });
   } catch (error) {
@@ -390,6 +406,11 @@ router.get("/session", async (req, res) => {
 
 router.post("/logout", async (req, res) => {
   const accessToken = obterCookie(req, "netdoc_access");
+  try {
+    await atualizarSessao(req, res);
+  } catch (error) {
+    console.error("Erro ao registrar atividade antes de encerrar sessão:", error);
+  }
   if (accessToken) {
     try {
       await requisitarAuth("/logout", {

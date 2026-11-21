@@ -9,8 +9,15 @@ export interface Usuario {
   cargo: Cargo;
 }
 
+export interface ContaLembrada {
+  nome: string;
+  email: string;
+  ultimaAtividade: number;
+}
+
 export interface AuthContextValue {
   usuario: Usuario | null;
+  contaLembrada: ContaLembrada | null;
   carregando: boolean;
   erroSessao: string | null;
   iniciarLogin: (email: string, senha: string) => Promise<void>;
@@ -19,6 +26,7 @@ export interface AuthContextValue {
   redefinirSenha: (email: string, codigo: string, senha: string, confirmarSenha: string) => Promise<void>;
   verificarCodigo: (email: string, codigo: string, modo: "login" | "cadastro") => Promise<void>;
   sair: () => Promise<void>;
+  limparContaLembrada: () => void;
   atualizarUsuario: () => Promise<void>;
 }
 
