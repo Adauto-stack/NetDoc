@@ -816,7 +816,7 @@ function Topologia() {
           <div className="rounded-lg border border-dashed px-4 py-3 text-xs text-muted-foreground">
             <h2 className="mb-1 font-medium text-foreground">Conexões documentadas</h2>
             Dispositivos sem ponto associado aparecem vinculados apenas ao local cadastrado, sem uma ligação física presumida.
-            Administradores e gerentes podem reorganizar visualmente os blocos sem alterar os cadastros oficiais.
+            Administradores da Rede e Técnicos da Rede podem reorganizar visualmente os blocos sem alterar os cadastros oficiais.
           </div>
         )}
       </div>

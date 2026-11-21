@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../components/layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,15 +13,47 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useEquipamentos } from "../components/equipamentoscontexto";
+import { ROTULOS_CARGO, type Cargo } from "../components/authcontext";
 import { nomeDoLocal } from "../components/localutils";
 import {
   normasDisponiveis,
   proximoIdDeTeste,
-  tecnicosConhecidos,
 } from "../components/testesadmindata";
 import type { Resultado } from "../components/resultadobadge";
 
 type Erros = Record<string, string>;
+
+interface ResponsavelTecnico {
+  id: string;
+  nome: string;
+  cargo: Extract<Cargo, "gerente" | "administrador">;
+}
+
+interface UsuarioListagem {
+  id: string;
+  nome: string;
+  cargo: Cargo;
+}
+
+function ehUsuarioListagem(value: unknown): value is UsuarioListagem {
+  if (!value || typeof value !== "object") return false;
+  const usuario = value as Record<string, unknown>;
+  return typeof usuario.id === "string"
+    && typeof usuario.nome === "string"
+    && (usuario.cargo === "gerente" || usuario.cargo === "administrador" || usuario.cargo === "visualizador");
+}
+
+async function buscarResponsaveisTecnicos(): Promise<ResponsavelTecnico[]> {
+  const response = await fetch("/api/usuarios", { credentials: "same-origin" });
+  const body = await response.json() as { data?: unknown; mensagem?: string };
+  if (!response.ok) throw new Error(body.mensagem ?? "Não foi possível carregar os responsáveis.");
+  if (!Array.isArray(body.data) || !body.data.every(ehUsuarioListagem)) {
+    throw new Error("A lista de responsáveis recebida do servidor está em formato inválido.");
+  }
+  return body.data.filter((usuario): usuario is ResponsavelTecnico =>
+    usuario.cargo === "gerente" || usuario.cargo === "administrador",
+  );
+}
 
 function MensagemErro({ texto }: { texto?: string }) {
   if (!texto) return null;
@@ -40,17 +72,40 @@ function AdicionarTeste() {
   const navigate = useNavigate();
   const { pontos, locais, testes, salvarTeste } = useEquipamentos();
 
+  const [responsaveis, setResponsaveis] = useState<ResponsavelTecnico[]>([]);
+  const [carregandoResponsaveis, setCarregandoResponsaveis] = useState(true);
+  const [erroResponsaveis, setErroResponsaveis] = useState<string | null>(null);
   const [id, setId] = useState(() => proximoIdDeTeste(testes));
   const [pontoId, setPontoId] = useState("");
   const [norma, setNorma] = useState("");
   const [next, setNext] = useState("");
   const [atenuacao, setAtenuacao] = useState("");
   const [data, setData] = useState(hojeIso());
-  const [tecnico, setTecnico] = useState("");
+  const [tecnicoId, setTecnicoId] = useState("");
   const [resultado, setResultado] = useState<Resultado>("PASS");
 
   const [erros, setErros] = useState<Erros>({});
   const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    buscarResponsaveisTecnicos()
+      .then((lista) => {
+        if (ativo) {
+          setResponsaveis(lista);
+          setErroResponsaveis(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (ativo) setErroResponsaveis(error instanceof Error ? error.message : "Não foi possível carregar os responsáveis.");
+      })
+      .finally(() => {
+        if (ativo) setCarregandoResponsaveis(false);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   function limparErro(campo: string) {
     setErros((atual) => ({ ...atual, [campo]: "" }));
@@ -69,6 +124,7 @@ function AdicionarTeste() {
 
     if (!pontoId) novosErros.ponto = "Selecione o ponto de rede testado.";
     if (!norma) novosErros.norma = "Selecione a norma.";
+    if (!tecnicoId) novosErros.tecnico = "Selecione o responsável pelo teste.";
 
     if (!(Number(next) > 0)) novosErros.next = "Informe um valor maior que zero.";
     if (!(Number(atenuacao) > 0)) novosErros.atenuacao = "Informe um valor maior que zero.";
@@ -94,7 +150,7 @@ function AdicionarTeste() {
       next: Number(next),
       atenuacao: Number(atenuacao),
       data,
-      tecnico: tecnico.trim(),
+      tecnico: responsaveis.find((responsavel) => responsavel.id === tecnicoId)?.nome ?? "",
       resultado,
     });
     setSalvando(false);
@@ -232,20 +288,30 @@ function AdicionarTeste() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="tecnico">Técnico responsável</Label>
-                  <Input
-                    id="tecnico"
-                    list="tecnicos-opcoes"
-                    placeholder="Ex: R. Lima"
-                    autoComplete="off"
-                    value={tecnico}
-                    onChange={(e) => setTecnico(e.target.value)}
-                    required
-                  />
-                  <datalist id="tecnicos-opcoes">
-                    {tecnicosConhecidos(testes).map((nome) => (
-                      <option key={nome} value={nome} />
-                    ))}
-                  </datalist>
+                  <Select
+                    value={tecnicoId}
+                    onValueChange={(valor) => {
+                      setTecnicoId(valor ?? "");
+                      limparErro("tecnico");
+                    }}
+                    disabled={carregandoResponsaveis || responsaveis.length === 0}
+                  >
+                    <SelectTrigger id="tecnico" className="w-full">
+                      <SelectValue placeholder={carregandoResponsaveis ? "Carregando responsáveis..." : "Selecione um responsável"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {responsaveis.map((responsavel) => (
+                        <SelectItem key={responsavel.id} value={responsavel.id}>
+                          {responsavel.nome} · {ROTULOS_CARGO[responsavel.cargo]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {erroResponsaveis
+                    ? <MensagemErro texto={erroResponsaveis} />
+                    : !carregandoResponsaveis && responsaveis.length === 0
+                      ? <MensagemErro texto="Cadastre um Administrador da Rede ou Técnico da Rede para selecionar como responsável." />
+                      : <MensagemErro texto={erros.tecnico} />}
                 </div>
 
                 <div className="space-y-1.5">

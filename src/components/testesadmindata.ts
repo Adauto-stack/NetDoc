@@ -32,8 +32,3 @@ export function proximoIdDeTeste(testes: TesteAdmin[] = []) {
 
   return `TST-${maior + 1}`;
 }
-
-// Técnicos já registrados, usados como sugestão no formulário
-export function tecnicosConhecidos(testes: TesteAdmin[] = []) {
-  return Array.from(new Set(testes.map((teste) => teste.tecnico)));
-}

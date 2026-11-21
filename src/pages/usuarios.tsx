@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { LoaderCircle, Search, Shield, UserPlus, UserRound, UserRoundCog, UserRoundX } from "lucide-react";
 import Layout from "../components/layout";
 import { Button } from "@/components/ui/button";
-import type { Cargo } from "../components/authcontext";
+import { ROTULOS_CARGO, type Cargo } from "../components/authcontext";
 import { useAuth } from "../components/useauth";
 
 interface RegistroUsuario {
@@ -14,9 +14,13 @@ interface RegistroUsuario {
 }
 
 const nomesCargo: Record<Cargo, string> = {
-  administrador: "Administrador",
-  gerente: "Gerente",
-  visualizador: "Visualizador",
+  ...ROTULOS_CARGO,
+};
+
+const nomesCargosPlural: Record<Cargo, string> = {
+  administrador: "Administradores da Rede",
+  gerente: "Técnicos da Rede",
+  visualizador: "Visualizadores",
 };
 
 async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
@@ -141,7 +145,7 @@ export default function Usuarios() {
       <section className="space-y-5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            {podeGerenciar ? "Apenas administradores podem gerenciar contas e cargos." : "Você pode consultar a lista de usuários."}
+            {podeGerenciar ? "Apenas Administradores da Rede podem gerenciar contas e cargos." : "Você pode consultar a lista de usuários."}
           </p>
           {podeGerenciar && (
             <Button onClick={() => setMostrarFormulario((visivel) => !visivel)}>
@@ -172,14 +176,14 @@ export default function Usuarios() {
               Cargo inicial
               <select value={cargo} onChange={(event) => setCargo(event.target.value as Cargo)} className="h-10 w-full rounded-lg border border-input bg-background px-3 font-normal">
                 <option value="visualizador">Visualizador</option>
-                <option value="gerente">Gerente</option>
-                <option value="administrador">Administrador</option>
+                <option value="gerente">{ROTULOS_CARGO.gerente}</option>
+                <option value="administrador">{ROTULOS_CARGO.administrador}</option>
               </select>
             </label>
             <Button type="submit" disabled={enviando} className="h-10">
               {enviando ? <LoaderCircle className="animate-spin" size={16} /> : "Criar conta"}
             </Button>
-            <p className="text-xs text-muted-foreground md:col-span-2 lg:col-span-3">A pessoa receberá um código de verificação por e-mail no primeiro login. Compartilhe a senha inicial por um canal seguro.</p>
+            <p className="text-xs text-muted-foreground md:col-span-2 lg:col-span-3">A pessoa poderá entrar usando a senha inicial. Compartilhe a senha por um canal seguro.</p>
           </form>
         )}
 
@@ -190,8 +194,8 @@ export default function Usuarios() {
           </label>
           <select aria-label="Filtrar por cargo" value={filtroCargo} onChange={(event) => setFiltroCargo(event.target.value as Cargo | "todos")} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
             <option value="todos">Todos os cargos</option>
-            <option value="administrador">Administradores</option>
-            <option value="gerente">Gerentes</option>
+            <option value="administrador">{nomesCargosPlural.administrador}</option>
+            <option value="gerente">{nomesCargosPlural.gerente}</option>
             <option value="visualizador">Visualizadores</option>
           </select>
         </div>
@@ -219,8 +223,8 @@ export default function Usuarios() {
                           {item.id !== usuario?.id && (
                             <select aria-label={`Alterar cargo de ${item.nome}`} value={item.cargo} onChange={(event) => void alterarCargo(item, event.target.value as Cargo)} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
                               <option value="visualizador">Visualizador</option>
-                              <option value="gerente">Gerente</option>
-                              <option value="administrador">Administrador</option>
+                              <option value="gerente">{ROTULOS_CARGO.gerente}</option>
+                              <option value="administrador">{ROTULOS_CARGO.administrador}</option>
                             </select>
                           )}
                           {item.id !== usuario?.id && (
@@ -238,8 +242,8 @@ export default function Usuarios() {
           </div>
         )}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <UserRound size={15} /> Gerentes podem consultar usuários, mas não podem gerenciar contas.
-          <UserRoundCog size={15} className="ml-2" /> Administradores podem enviar convites, alterar cargos e excluir outras contas.
+          <UserRound size={15} /> Técnicos da Rede podem consultar usuários, mas não podem gerenciar contas.
+          <UserRoundCog size={15} className="ml-2" /> Administradores da Rede podem enviar convites, alterar cargos e excluir outras contas.
         </div>
       </section>
     </div>

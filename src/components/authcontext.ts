@@ -2,6 +2,12 @@ import { createContext } from "react";
 
 export type Cargo = "administrador" | "gerente" | "visualizador";
 
+export const ROTULOS_CARGO: Record<Cargo, string> = {
+  administrador: "Administrador da Rede",
+  gerente: "Técnico da Rede",
+  visualizador: "Visualizador",
+};
+
 export interface Usuario {
   id: string;
   nome: string;

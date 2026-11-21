@@ -165,25 +165,6 @@ function Dispositivos() {
 
   return (
     <div className="space-y-5">
-      <Card className="p-5">
-        <CardHeader className="flex flex-row items-start justify-between gap-4 p-0">
-          <div>
-            <CardTitle>Dispositivos da rede</CardTitle>
-            <CardDescription className="mt-1">
-              Cadastre computadores, impressoras, servidores, access points e roteadores usando os locais e pontos já documentados.
-            </CardDescription>
-          </div>
-          {podeEditar && (
-            <Button type="button" size="sm" onClick={iniciarCadastro}>
-              <Plus size={16} /> Adicionar dispositivo
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="mt-4 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3 text-sm text-muted-foreground">
-          A gestão de endereços IP, leases, reservas e exclusões DHCP ficará para uma etapa futura, quando houver um servidor DHCP definido.
-        </CardContent>
-      </Card>
-
       {erro && <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600">{erro}</p>}
       {sucesso && <p role="status" className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700">{sucesso}</p>}
 
@@ -297,16 +278,23 @@ function Dispositivos() {
             <CardTitle>Inventário</CardTitle>
             <CardDescription>{dispositivosFiltrados.length} dispositivo(s)</CardDescription>
           </div>
-          <div className="flex flex-wrap gap-2" aria-label="Filtrar dispositivos">
-            {([
-              ["todos", "Todos"],
-              ["final", "Equipamentos finais"],
-              ["rede", "Dispositivos de rede"],
-            ] as const).map(([valor, rotulo]) => (
-              <Button key={valor} type="button" size="sm" variant={filtro === valor ? "default" : "outline"} onClick={() => setFiltro(valor)}>
-                {rotulo}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-2" aria-label="Filtrar dispositivos">
+              {([
+                ["todos", "Todos"],
+                ["final", "Equipamentos finais"],
+                ["rede", "Dispositivos de rede"],
+              ] as const).map(([valor, rotulo]) => (
+                <Button key={valor} type="button" size="sm" variant={filtro === valor ? "default" : "outline"} onClick={() => setFiltro(valor)}>
+                  {rotulo}
+                </Button>
+              ))}
+            </div>
+            {podeEditar && (
+              <Button type="button" size="sm" onClick={iniciarCadastro}>
+                <Plus size={16} /> Adicionar dispositivo
               </Button>
-            ))}
+            )}
           </div>
         </CardHeader>
 

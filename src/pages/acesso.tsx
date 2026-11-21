@@ -245,7 +245,7 @@ export default function Acesso() {
             <h2 className="text-xl font-semibold">{modo === "cadastro" ? "Criar conta" : "Entrar na conta"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {modo === "cadastro"
-                ? "Confirme seu e-mail. O primeiro cadastro será administrador; as demais contas começam como Visualizador."
+                ? "Confirme seu e-mail. O primeiro cadastro será Administrador da Rede; as demais contas começam como Visualizador."
                 : "Entre com seu e-mail e senha."}
             </p>
             <form onSubmit={enviar} className="mt-6 space-y-4">

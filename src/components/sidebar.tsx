@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import SidebarLink, { type ItemDeMenu } from "./sidebarlink";
 import { LogOut, Users } from "lucide-react";
-import type { Usuario } from "./authcontext";
+import { ROTULOS_CARGO, type Usuario } from "./authcontext";
 
 const menuPrincipal: ItemDeMenu[] = [
   { name: "Dashboard", icon: LayoutDashboard, path: "/" },
@@ -90,7 +90,7 @@ function SideBar({ isOpen, onClose, usuario, onSair }: {
       {/* Rodapé */}
       <div className="shrink-0 border-t border-white/10 px-4 py-3">
         <p className="truncate text-sm font-medium text-white">{usuario.nome}</p>
-        <p className="mt-0.5 text-xs text-slate-400">{usuario.cargo === "administrador" ? "Administrador" : usuario.cargo === "gerente" ? "Gerente" : "Visualizador"}</p>
+        <p className="mt-0.5 text-xs text-slate-400">{ROTULOS_CARGO[usuario.cargo]}</p>
         <button type="button" onClick={onSair} className="mt-3 flex items-center gap-2 text-xs text-slate-400 transition hover:text-white">
           <LogOut size={14} /> Sair da conta
         </button>
