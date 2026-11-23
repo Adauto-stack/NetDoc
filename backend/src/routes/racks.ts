@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import pool from "../db";
 
 const router = Router();
+const TAMANHOS_RACK_U = [4, 6, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48];
 
 function idValido(valor: string) {
   return /^[1-9]\d*$/.test(valor) ? valor : null;
@@ -11,9 +12,11 @@ function responderErro(res: Response, error: unknown, operacao: string) {
   console.error(`Erro ao ${operacao} rack:`, error);
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code;
+    const message = "message" in error && typeof error.message === "string" ? error.message : "";
+    if (message.startsWith("RACK_U:")) return res.status(409).json({ mensagem: message.slice("RACK_U:".length).trim() });
     if (code === "23505") return res.status(409).json({ mensagem: "Já existe um rack com essa identificação." });
     if (code === "23503") return res.status(409).json({ mensagem: "O rack possui equipamentos ou registros relacionados e não pode ser excluído." });
-    if (code === "23514") return res.status(400).json({ mensagem: "O tamanho do rack deve ser maior que zero." });
+    if (code === "23514") return res.status(400).json({ mensagem: "O tamanho do rack deve usar um valor padronizado e preservar a ocupação existente." });
   }
   return res.status(500).json({ mensagem: `Não foi possível ${operacao} o rack.` });
 }
@@ -28,7 +31,7 @@ function validarDados(body: unknown) {
     dados.temperatura === "" || dados.temperatura === null || dados.temperatura === undefined
       ? null
       : Number(dados.temperatura);
-  if (!nome || !localId || !Number.isInteger(tamanhoU) || tamanhoU <= 0) return null;
+  if (!nome || !localId || !Number.isInteger(tamanhoU) || !TAMANHOS_RACK_U.includes(tamanhoU)) return null;
   if (temperatura !== null && (!Number.isFinite(temperatura) || temperatura < -999.9 || temperatura > 999.9)) return null;
   return { nome, localId, tamanhoU, temperatura };
 }
@@ -64,7 +67,7 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const dados = validarDados(req.body);
-  if (!dados) return res.status(400).json({ mensagem: "Informe identificação, local e tamanho válido do rack." });
+  if (!dados) return res.status(400).json({ mensagem: `Informe identificação e local, e escolha um tamanho padronizado: ${TAMANHOS_RACK_U.join(", ")}U.` });
   try {
     const result = await pool.query(
       `INSERT INTO racks (nome, local_id, tamanho_u, temperatura)
@@ -82,7 +85,7 @@ router.put("/:id", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   const dados = validarDados(req.body);
-  if (!dados) return res.status(400).json({ mensagem: "Informe identificação, local e tamanho válido do rack." });
+  if (!dados) return res.status(400).json({ mensagem: `Informe identificação e local, e escolha um tamanho padronizado: ${TAMANHOS_RACK_U.join(", ")}U.` });
   try {
     const result = await pool.query(
       `UPDATE racks SET nome = $1, local_id = $2, tamanho_u = $3, temperatura = $4

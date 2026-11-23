@@ -52,6 +52,8 @@ export interface EquipamentoDoRack {
   tipo: "Switch" | "Patch panel";
   detalhe: string;
   portas: number;
+  rackPosicaoU: number | null;
+  alturaU: number;
 }
 
 export interface RackView {
@@ -192,7 +194,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     status: sw.status,
   }));
 
-  // ---- racks: só o que está cadastrado (a posição em U ainda não existe nos dados)
+  // ---- racks: ocupação derivada das posições persistidas dos equipamentos
   const racks: RackView[] = racksCadastros.map((rack) => ({
     id: rack.id,
     nome: rack.nome,
@@ -202,10 +204,16 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     equipamentos: [
       ...switches
         .filter((s) => s.rackId === rack.id)
-        .map((s): EquipamentoDoRack => ({ id: s.id, nome: s.nome, tipo: "Switch", detalhe: s.modelo, portas: s.portasTotal })),
+        .map((s): EquipamentoDoRack => ({
+          id: s.id, nome: s.nome, tipo: "Switch", detalhe: s.modelo, portas: s.portasTotal,
+          rackPosicaoU: s.rackPosicaoU, alturaU: s.alturaU,
+        })),
       ...patchPanels
         .filter((p) => p.rackId === rack.id)
-        .map((p): EquipamentoDoRack => ({ id: p.id, nome: p.nome, tipo: "Patch panel", detalhe: p.categoria, portas: p.portasTotal })),
+        .map((p): EquipamentoDoRack => ({
+          id: p.id, nome: p.nome, tipo: "Patch panel", detalhe: p.categoria, portas: p.portasTotal,
+          rackPosicaoU: p.rackPosicaoU, alturaU: p.alturaU,
+        })),
     ],
   }));
 

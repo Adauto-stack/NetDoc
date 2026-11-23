@@ -20,6 +20,8 @@ export interface EquipamentoTopologia {
   nome: string;
   rackId: string;
   localId: string;
+  rackPosicaoU: number | null;
+  alturaU: number;
 }
 
 export interface SwitchTopologia extends EquipamentoTopologia {

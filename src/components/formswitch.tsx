@@ -19,6 +19,7 @@ import PainelPortas from "./painelportas";
 import DetalhePorta from "./detalheporta";
 import MensagemErro from "./mensagemerro";
 import { useEquipamentos } from "./equipamentoscontexto";
+import RackUFields from "./rackufields";
 
 const statusOpcoes: SwitchStatus[] = ["Online", "Manutenção", "Offline"];
 
@@ -34,6 +35,8 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [modelo, setModelo] = useState(inicial?.modelo ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
+  const [rackPosicaoU, setRackPosicaoU] = useState<number | null>(inicial?.rackPosicaoU ?? null);
+  const [alturaU, setAlturaU] = useState(inicial?.alturaU ?? 1);
   const [ip, setIp] = useState(inicial?.ip ?? "");
   const [uplink, setUplink] = useState(inicial?.uplink ?? "");
   const [portasTotal, setPortasTotal] = useState(inicial ? String(inicial.portasTotal) : "");
@@ -63,7 +66,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
     event.preventDefault();
     setSalvando(true);
     try {
-      const resultado = await aoSalvar({ nome, modelo, rackId, ip, uplink, portasTotal: total, status });
+      const resultado = await aoSalvar({ nome, modelo, rackId, rackPosicaoU, alturaU, ip, uplink, portasTotal: total, status });
       if (!resultado.ok) setErros(resultado.erros);
     } finally {
       setSalvando(false);
@@ -134,6 +137,15 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
               )}
               <MensagemErro texto={erros.rackId} />
             </div>
+
+            <RackUFields
+              tamanhoU={racks.find((rack) => rack.id === rackId)?.tamanhoU}
+              rackPosicaoU={rackPosicaoU}
+              alturaU={alturaU}
+              erros={erros}
+              aoMudarPosicao={setRackPosicaoU}
+              aoMudarAltura={setAlturaU}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">

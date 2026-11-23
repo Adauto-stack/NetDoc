@@ -2,6 +2,8 @@ export interface PatchPanelAdmin {
   id: string;
   nome: string;
   rackId: string;
+  rackPosicaoU: number | null;
+  alturaU: number;
   portasTotal: number;
   categoria: string;
 }

@@ -12,6 +12,8 @@ function responderErro(res: Response, error: unknown, operacao: string) {
   console.error(`Erro ao ${operacao} patch panel:`, error);
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code;
+    const message = "message" in error && typeof error.message === "string" ? error.message : "";
+    if (message.startsWith("RACK_U:")) return res.status(409).json({ mensagem: message.slice("RACK_U:".length).trim() });
     if (code === "23505") return res.status(409).json({ mensagem: "Já existe um patch panel com essa identificação." });
     if (code === "23503") return res.status(409).json({ mensagem: "O patch panel possui registros relacionados inválidos." });
     if (code === "23514") return res.status(400).json({ mensagem: "Os dados informados não atendem às regras do cadastro." });
@@ -26,14 +28,22 @@ function validar(body: unknown) {
   const rackId = idValido(String(dados.rackId ?? ""));
   const portasTotal = Number(dados.portasTotal);
   const categoria = typeof dados.categoria === "string" ? dados.categoria : "";
+  const rackPosicaoU =
+    dados.rackPosicaoU === undefined || dados.rackPosicaoU === null || dados.rackPosicaoU === ""
+      ? null
+      : Number(dados.rackPosicaoU);
+  const alturaU = dados.alturaU === undefined ? 1 : Number(dados.alturaU);
   if (!nome || !rackId || !Number.isInteger(portasTotal) || portasTotal < 1 || !CATEGORIAS.includes(categoria)) return null;
-  return { nome, rackId, portasTotal, categoria };
+  if ((rackPosicaoU !== null && (!Number.isInteger(rackPosicaoU) || rackPosicaoU < 1)) ||
+    !Number.isInteger(alturaU) || alturaU < 1) return null;
+  return { nome, rackId, portasTotal, categoria, rackPosicaoU, alturaU };
 }
 
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id::text, nome, rack_id::text AS "rackId", portas_total AS "portasTotal", categoria
+      `SELECT id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
+        altura_u AS "alturaU", portas_total AS "portasTotal", categoria
        FROM patch_panels ORDER BY nome`,
     );
     return res.json({ data: result.rows });
@@ -47,10 +57,11 @@ router.post("/", async (req, res) => {
   if (!dados) return res.status(400).json({ mensagem: "Preencha os dados do patch panel corretamente." });
   try {
     const result = await pool.query(
-      `INSERT INTO patch_panels (nome, rack_id, portas_total, categoria)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id::text, nome, rack_id::text AS "rackId", portas_total AS "portasTotal", categoria`,
-      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria],
+      `INSERT INTO patch_panels (nome, rack_id, portas_total, categoria, rack_posicao_u, altura_u)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
+         altura_u AS "alturaU", portas_total AS "portasTotal", categoria`,
+      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU],
     );
     return res.status(201).json({ data: result.rows[0] });
   } catch (error) {
@@ -65,10 +76,11 @@ router.put("/:id", async (req, res) => {
   if (!dados) return res.status(400).json({ mensagem: "Preencha os dados do patch panel corretamente." });
   try {
     const result = await pool.query(
-      `UPDATE patch_panels SET nome = $1, rack_id = $2, portas_total = $3, categoria = $4
-       WHERE id = $5
-       RETURNING id::text, nome, rack_id::text AS "rackId", portas_total AS "portasTotal", categoria`,
-      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, id],
+      `UPDATE patch_panels SET nome = $1, rack_id = $2, portas_total = $3, categoria = $4,
+        rack_posicao_u = $5, altura_u = $6 WHERE id = $7
+       RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
+         altura_u AS "alturaU", portas_total AS "portasTotal", categoria`,
+      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU, id],
     );
     if (result.rowCount === 0) return res.status(404).json({ mensagem: "Patch panel não encontrado." });
     return res.json({ data: result.rows[0] });

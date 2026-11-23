@@ -23,6 +23,7 @@ import PainelPortas from "./painelportas";
 import DetalhePorta from "./detalheporta";
 import MensagemErro from "./mensagemerro";
 import { useEquipamentos } from "./equipamentoscontexto";
+import RackUFields from "./rackufields";
 
 interface FormPatchPanelProps {
   inicial?: PatchPanelAdmin; // presente = modo edição
@@ -35,6 +36,8 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
   const { pontos, racks, locais } = useEquipamentos();
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [rackId, setRackId] = useState(inicial?.rackId ?? "");
+  const [rackPosicaoU, setRackPosicaoU] = useState<number | null>(inicial?.rackPosicaoU ?? null);
+  const [alturaU, setAlturaU] = useState(inicial?.alturaU ?? 1);
   const [categoria, setCategoria] = useState(inicial?.categoria ?? "");
   const [portasTotal, setPortasTotal] = useState(inicial ? String(inicial.portasTotal) : "");
 
@@ -62,7 +65,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
     event.preventDefault();
     setSalvando(true);
     try {
-      const resultado = await aoSalvar({ nome, rackId, categoria, portasTotal: total });
+      const resultado = await aoSalvar({ nome, rackId, rackPosicaoU, alturaU, categoria, portasTotal: total });
       if (!resultado.ok) setErros(resultado.erros);
     } finally {
       setSalvando(false);
@@ -119,6 +122,15 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
               )}
               <MensagemErro texto={erros.rackId} />
             </div>
+
+            <RackUFields
+              tamanhoU={racks.find((rack) => rack.id === rackId)?.tamanhoU}
+              rackPosicaoU={rackPosicaoU}
+              alturaU={alturaU}
+              erros={erros}
+              aoMudarPosicao={setRackPosicaoU}
+              aoMudarAltura={setAlturaU}
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="categoria">Categoria</Label>

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { listarLocais, salvarRack, type LocalRegistro } from "@/components/infraestruturaservice";
 import { useEquipamentos } from "@/components/equipamentoscontexto";
+import { TAMANHOS_RACK_U } from "@/components/rackunits";
 
 function AdicionarRacks() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ function AdicionarRacks() {
 
   const [nome, setNome] = useState("");
   const [localId, setLocalId] = useState("");
-  const [tamanhoU, setTamanhoU] = useState("");
+  const [tamanhoU, setTamanhoU] = useState<string>("");
   const [temperatura, setTemperatura] = useState("");
   const [locais, setLocais] = useState<LocalRegistro[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -37,6 +38,10 @@ function AdicionarRacks() {
     event.preventDefault();
     if (!localId) {
       setErro("Selecione um local para o rack.");
+      return;
+    }
+    if (!TAMANHOS_RACK_U.some((tamanho) => String(tamanho) === tamanhoU)) {
+      setErro("Selecione um tamanho padronizado para o rack.");
       return;
     }
 
@@ -91,14 +96,16 @@ function AdicionarRacks() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="tamanho">Tamanho (U)</Label>
-                  <Input
-                    id="tamanho"
-                    type="number"
-                    placeholder="Ex: 24"
-                    value={tamanhoU}
-                    onChange={(e) => setTamanhoU(e.target.value)}
-                    required
-                  />
+                  <Select value={tamanhoU} onValueChange={(valor) => setTamanhoU(valor ?? "")}>
+                    <SelectTrigger id="tamanho" className="w-full">
+                      <SelectValue placeholder="Selecione o tamanho" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TAMANHOS_RACK_U.map((tamanho) => (
+                        <SelectItem key={tamanho} value={String(tamanho)}>{tamanho}U</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">

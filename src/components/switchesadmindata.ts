@@ -5,6 +5,8 @@ export interface SwitchAdmin {
   nome: string;
   modelo: string;
   rackId: string;
+  rackPosicaoU: number | null;
+  alturaU: number;
   ip: string;
   uplink: string;
   portasTotal: number;

@@ -50,6 +50,8 @@ function mapearDados(dados: DadosTopologia) {
       nome: item.nome,
       modelo: item.modelo,
       rackId: item.rackId,
+      rackPosicaoU: item.rackPosicaoU,
+      alturaU: item.alturaU,
       ip: item.ip,
       uplink: item.uplink,
       portasTotal: item.portasTotal,
@@ -59,6 +61,8 @@ function mapearDados(dados: DadosTopologia) {
       id: item.id,
       nome: item.nome,
       rackId: item.rackId,
+      rackPosicaoU: item.rackPosicaoU,
+      alturaU: item.alturaU,
       portasTotal: item.portasTotal,
       categoria: item.categoria,
     })),
@@ -127,7 +131,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   }, [aplicarDados]);
 
   async function salvarSwitch(dados: Parameters<EquipamentosContexto["salvarSwitch"]>[0], id?: string): Promise<Resultado> {
-    const erros = validarSwitch(dados, id, switches, pontos, racks);
+    const erros = validarSwitch(dados, id, switches, patchPanels, pontos, racks);
     if (Object.keys(erros).length > 0) return falha(erros);
     try {
       await salvarSwitchApi({ ...dados, nome: dados.nome.trim(), modelo: dados.modelo.trim(), ip: dados.ip.trim(), uplink: dados.uplink.trim() }, id);
@@ -149,7 +153,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   }
 
   async function salvarPatchPanel(dados: Parameters<EquipamentosContexto["salvarPatchPanel"]>[0], id?: string): Promise<Resultado> {
-    const erros = validarPatchPanel(dados, id, patchPanels, pontos, racks);
+    const erros = validarPatchPanel(dados, id, patchPanels, switches, pontos, racks);
     if (Object.keys(erros).length > 0) return falha(erros);
     try {
       await salvarPatchPanelApi({ ...dados, nome: dados.nome.trim() }, id);

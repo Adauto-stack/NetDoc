@@ -14,12 +14,14 @@ router.get("/", async (_req, res) => {
       ),
       pool.query(
         `SELECT s.id::text, s.nome, s.modelo, s.rack_id::text AS "rackId",
+          s.rack_posicao_u AS "rackPosicaoU", s.altura_u AS "alturaU",
           r.local_id::text AS "localId", host(s.ip) AS ip, s.uplink, s.status,
           s.portas_total AS "portasTotal"
          FROM switches s JOIN racks r ON r.id = s.rack_id ORDER BY s.nome`,
       ),
       pool.query(
         `SELECT p.id::text, p.nome, p.rack_id::text AS "rackId",
+          p.rack_posicao_u AS "rackPosicaoU", p.altura_u AS "alturaU",
           r.local_id::text AS "localId", p.portas_total AS "portasTotal", p.categoria
          FROM patch_panels p JOIN racks r ON r.id = p.rack_id ORDER BY p.nome`,
       ),

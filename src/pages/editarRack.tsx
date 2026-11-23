@@ -20,6 +20,7 @@ import {
   type RackRegistro,
 } from "../components/infraestruturaservice";
 import { useEquipamentos } from "../components/equipamentoscontexto";
+import { TAMANHOS_RACK_U } from "../components/rackunits";
 
 function EditarRack() {
   const { id } = useParams<{ id: string }>();
@@ -53,6 +54,10 @@ function EditarRack() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!id) return;
+    if (!TAMANHOS_RACK_U.some((tamanho) => String(tamanho) === tamanhoU)) {
+      setErro("Selecione um tamanho padronizado para o rack.");
+      return;
+    }
     setSalvando(true);
     try {
       await salvarRack({ nome, localId, tamanhoU: Number(tamanhoU), temperatura: temperatura || null }, id);
@@ -99,7 +104,14 @@ function EditarRack() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="tamanho">Tamanho (U)</Label>
-                    <Input id="tamanho" type="number" min="1" value={tamanhoU} onChange={(event) => setTamanhoU(event.target.value)} required />
+                    <Select value={tamanhoU} onValueChange={(valor) => setTamanhoU(valor ?? "")}>
+                      <SelectTrigger id="tamanho" className="w-full"><SelectValue placeholder="Selecione o tamanho" /></SelectTrigger>
+                      <SelectContent>
+                        {TAMANHOS_RACK_U.map((tamanho) => (
+                          <SelectItem key={tamanho} value={String(tamanho)}>{tamanho}U</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="temperatura">Temperatura (°C)</Label>

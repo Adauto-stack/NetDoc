@@ -49,6 +49,47 @@ export function validarFaixaDePortas(total: number): string | null {
   return null;
 }
 
+function validarPosicaoRack(
+  erros: Erros,
+  dados: { rackId: string; rackPosicaoU: number | null; alturaU: number },
+  rackAtual: RackRegistro | undefined,
+  ocupados: Array<{ rackId: string; rackPosicaoU: number | null; alturaU: number; id: string; nome: string; origem: "switch" | "patch" }>,
+  idAtual: string | undefined,
+  origemAtual: "switch" | "patch",
+) {
+  if (!Number.isInteger(dados.alturaU) || dados.alturaU < 1) {
+    erros.alturaU = "A altura deve ser um número inteiro maior que zero.";
+    return;
+  }
+  if (!rackAtual) return;
+  if (dados.alturaU > rackAtual.tamanhoU) {
+    erros.alturaU = `A altura não pode ultrapassar a capacidade de ${rackAtual.tamanhoU}U do rack.`;
+    return;
+  }
+  if (dados.rackPosicaoU === null) return;
+  if (!Number.isInteger(dados.rackPosicaoU) || dados.rackPosicaoU < 1) {
+    erros.rackPosicaoU = "Selecione uma posição em U válida.";
+    return;
+  }
+  const posicaoSuperior = dados.rackPosicaoU;
+  const uInferior = posicaoSuperior - dados.alturaU + 1;
+  if (posicaoSuperior > rackAtual.tamanhoU || uInferior < 1) {
+    erros.rackPosicaoU = `A altura informada não cabe entre U1 e U${rackAtual.tamanhoU}.`;
+    return;
+  }
+
+  const conflito = ocupados.find((equipamento) => {
+    if (
+      (equipamento.id === idAtual && equipamento.origem === origemAtual) ||
+      equipamento.rackId !== dados.rackId ||
+      equipamento.rackPosicaoU === null
+    ) return false;
+    const outroUInferior = equipamento.rackPosicaoU - equipamento.alturaU + 1;
+    return uInferior <= equipamento.rackPosicaoU && outroUInferior <= posicaoSuperior;
+  });
+  if (conflito) erros.rackPosicaoU = `A faixa U${posicaoSuperior}–U${uInferior} conflita com ${conflito.nome}.`;
+}
+
 // ---------------------------------------------------------------- switches
 
 // idAtual = id do equipamento que está sendo editado (undefined ao cadastrar)
@@ -56,6 +97,7 @@ export function validarSwitch(
   dados: DadosSwitch,
   idAtual: string | undefined,
   existentes: SwitchAdmin[],
+  patchPanels: PatchPanelAdmin[],
   pontos: PontoAdmin[],
   racks: RackRegistro[]
 ): Erros {
@@ -68,6 +110,17 @@ export function validarSwitch(
   if (!dados.modelo.trim()) erros.modelo = "Informe o modelo.";
 
   if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  validarPosicaoRack(
+    erros,
+    dados,
+    racks.find((rack) => rack.id === dados.rackId),
+    [
+      ...existentes.map((item) => ({ ...item, origem: "switch" as const })),
+      ...patchPanels.map((item) => ({ ...item, origem: "patch" as const })),
+    ],
+    idAtual,
+    "switch",
+  );
 
   if (!ipValido(dados.ip)) erros.ip = "IP inválido. Use o formato 10.10.1.11.";
   else if (outros.some((s) => s.ip.trim() === dados.ip.trim())) erros.ip = "Esse IP já está em uso por outro switch.";
@@ -90,6 +143,7 @@ export function validarPatchPanel(
   dados: DadosPatchPanel,
   idAtual: string | undefined,
   existentes: PatchPanelAdmin[],
+  switches: SwitchAdmin[],
   pontos: PontoAdmin[],
   racks: RackRegistro[]
 ): Erros {
@@ -100,6 +154,17 @@ export function validarPatchPanel(
   else if (outros.some((p) => mesmoTexto(p.nome, dados.nome))) erros.nome = "Já existe um patch panel com esse nome.";
 
   if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  validarPosicaoRack(
+    erros,
+    dados,
+    racks.find((rack) => rack.id === dados.rackId),
+    [
+      ...existentes.map((item) => ({ ...item, origem: "patch" as const })),
+      ...switches.map((item) => ({ ...item, origem: "switch" as const })),
+    ],
+    idAtual,
+    "patch",
+  );
 
   if (!CATEGORIAS.includes(dados.categoria)) erros.categoria = "Selecione a categoria.";
 
