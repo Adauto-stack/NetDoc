@@ -18,27 +18,29 @@ function CardInfo({
   responsivo = false,
 }: CardInfoProps) {
   return (
-    <div>
-      <Card className={responsivo ? "relative m-0 h-37 w-full min-w-0" : "relative m-5 h-37 w-96"}>
-        <h3 className="ml-4 mt-0 p-1 font-sans text-2xl font-bold text-muted-foreground">
+    <Card
+      className={`relative flex h-37 min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-5 ${
+        responsivo ? "w-full" : "m-5 w-96"
+      }`}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <p className="min-w-0 truncate pt-1 text-sm font-semibold tracking-tight text-muted-foreground sm:text-base">
           {tittle}
-        </h3>
+        </p>
 
-        <h3 className="ml-5 text-3xl font-bold">
-          {number}
-        </h3>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary/10 text-primary">
+          {icon}
+        </span>
+      </div>
 
-        <h3 className="ml-4 mt-0 font-sans text-sm text-muted-foreground">
-          {info}
-        </h3>
+      <p className="text-3xl font-semibold leading-none tracking-tight tabular-nums text-foreground sm:text-[2rem]">
+        {number}
+      </p>
 
-        <div className="absolute right-4 top-4">
-          <Card className="flex h-12 w-12 items-center justify-center bg-blue-100">
-            {icon}
-          </Card>
-        </div>
-      </Card>
-    </div>
+      <p className="line-clamp-2 min-h-8 max-w-[95%] text-xs leading-relaxed text-muted-foreground">
+        {info}
+      </p>
+    </Card>
   );
 }
 
