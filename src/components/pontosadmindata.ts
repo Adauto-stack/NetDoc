@@ -10,6 +10,7 @@ export interface PontoAdmin {
   portaSW: number;
   categoria: string;
   status: Status;
+  ativo?: boolean;
 }
 
 export const STATUS_DE_PONTO: Status[] = ["Ativo", "Inativo", "Defeito", "Reservado"];

@@ -11,6 +11,7 @@ export interface SwitchAdmin {
   uplink: string;
   portasTotal: number;
   status: SwitchStatus;
+  ativo?: boolean;
 }
 
 // Dados enviados pelo formulário (o id é gerado pelo sistema)

@@ -109,7 +109,7 @@ export function validarSwitch(
 
   if (!dados.modelo.trim()) erros.modelo = "Informe o modelo.";
 
-  if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  if (!racks.some((r) => r.id === dados.rackId && r.ativo !== false)) erros.rackId = "Selecione um rack ativo.";
   validarPosicaoRack(
     erros,
     dados,
@@ -153,7 +153,7 @@ export function validarPatchPanel(
   if (!dados.nome.trim()) erros.nome = "Informe o nome do patch panel.";
   else if (outros.some((p) => mesmoTexto(p.nome, dados.nome))) erros.nome = "Já existe um patch panel com esse nome.";
 
-  if (!racks.some((r) => r.id === dados.rackId)) erros.rackId = "Selecione um rack cadastrado.";
+  if (!racks.some((r) => r.id === dados.rackId && r.ativo !== false)) erros.rackId = "Selecione um rack ativo.";
   validarPosicaoRack(
     erros,
     dados,
@@ -215,22 +215,22 @@ export function validarPonto(
     erros.id = "Já existe um ponto com esse código.";
   }
 
-  if (!locais.some((l) => l.id === dados.localId)) {
-    erros.local = "Local não cadastrado. Escolha um da lista ou cadastre o local antes.";
+  if (!locais.some((l) => l.id === dados.localId && l.ativo !== false)) {
+    erros.local = "Selecione um local ativo ou cadastre um local antes.";
   }
   if (!CATEGORIAS.includes(dados.categoria)) erros.categoria = "Selecione a categoria do cabo.";
   if (!STATUS_DE_PONTO.includes(dados.status)) erros.status = "Selecione o status.";
 
   // A porta do próprio ponto (ao editar) não conta como ocupada
   const sw = inventario.switches.find((s) => s.id === dados.switchId);
-  if (!sw) erros.switchId = "Selecione um switch.";
+  if (!sw || sw.ativo === false) erros.switchId = "Selecione um switch ativo.";
   else {
     validarPortaEscolhida(erros, "portaSW", dados.portaSW, sw.portasTotal,
       pontosPorPortaDoSwitch(inventario.pontos, sw.id, codigo), "switch");
   }
 
   const pp = inventario.patchPanels.find((p) => p.id === dados.patchPanelId);
-  if (!pp) erros.patchPanelId = "Selecione um patch panel.";
+  if (!pp || pp.ativo === false) erros.patchPanelId = "Selecione um patch panel ativo.";
   else {
     validarPortaEscolhida(erros, "portaPP", dados.portaPP, pp.portasTotal,
       pontosPorPortaDoPatchPanel(inventario.pontos, pp.id, codigo), "patch panel");

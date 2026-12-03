@@ -45,15 +45,15 @@ function SwitchTable() {
                 const percentual = calcularPercentual(sw.portasUsadas, sw.portasTotal);
 
                 return (
-                  <tr key={sw.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <tr key={sw.id} className={`border-b last:border-0 hover:bg-muted/40 ${!sw.ativo ? "bg-muted/40 text-muted-foreground" : ""}`}>
                     <td className="py-3 pr-4">
                       <button
                         type="button"
-                        className="font-medium text-blue-600 hover:underline"
+                        className={`font-medium hover:underline ${sw.ativo ? "text-blue-600" : "text-muted-foreground"}`}
                         aria-expanded={switchSelecionadoId === sw.id}
                         onClick={() => setSwitchSelecionadoId((id) => id === sw.id ? null : sw.id)}
                       >
-                        {sw.nome}
+                        {sw.nome}{!sw.ativo && <span className="ml-2 text-xs font-normal">· Inativo</span>}
                       </button>
                     </td>
                     <td className="py-3 pr-4">{sw.modelo}</td>
@@ -77,7 +77,7 @@ function SwitchTable() {
                       </div>
                     </td>
                     <td className="py-3 pr-4">
-                      <SwitchStatusBadge status={sw.status} />
+                      {sw.ativo ? <SwitchStatusBadge status={sw.status} /> : <span className="text-xs text-muted-foreground">Inativo</span>}
                     </td>
                   </tr>
                 );

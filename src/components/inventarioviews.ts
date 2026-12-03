@@ -21,6 +21,7 @@ export interface LinhaDePonto {
   portaSW: number;
   categoria: string;
   status: Status;
+  ativo: boolean;
 }
 
 export interface PatchPanelView {
@@ -31,6 +32,7 @@ export interface PatchPanelView {
   portasUsadas: number; // portas com ponto DOCUMENTADO (não prova conexão física)
   portasTotal: number;
   categoria: string;
+  ativo: boolean;
 }
 
 export interface SwitchView {
@@ -44,6 +46,7 @@ export interface SwitchView {
   portasUsadas: number; // portas com ponto DOCUMENTADO
   portasTotal: number;
   status: SwitchStatus;
+  ativo: boolean;
 }
 
 export interface EquipamentoDoRack {
@@ -54,6 +57,7 @@ export interface EquipamentoDoRack {
   portas: number;
   rackPosicaoU: number | null;
   alturaU: number;
+  ativo: boolean;
 }
 
 export interface RackView {
@@ -62,6 +66,7 @@ export interface RackView {
   local: string;
   tamanhoU: number;
   temperatura: number | string | null;
+  ativo: boolean;
   equipamentos: EquipamentoDoRack[];
 }
 
@@ -159,6 +164,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     portaSW: ponto.portaSW,
     categoria: ponto.categoria,
     status: ponto.status,
+    ativo: ponto.ativo !== false,
   }));
 
   const etiquetas: EtiquetaView[] = pontos.map((ponto) => ({
@@ -179,6 +185,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     portasUsadas: contarPortasAte(pontosPorPortaDoPatchPanel(pontos, pp.id), pp.portasTotal),
     portasTotal: pp.portasTotal,
     categoria: pp.categoria,
+    ativo: pp.ativo !== false,
   }));
 
   const switchesView: SwitchView[] = switches.map((sw) => ({
@@ -192,6 +199,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     portasUsadas: contarPortasAte(pontosPorPortaDoSwitch(pontos, sw.id), sw.portasTotal),
     portasTotal: sw.portasTotal,
     status: sw.status,
+    ativo: sw.ativo !== false,
   }));
 
   // ---- racks: ocupação derivada das posições persistidas dos equipamentos
@@ -201,18 +209,19 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     local: nomeDoLocal(rack.localId, locais),
     tamanhoU: rack.tamanhoU,
     temperatura: rack.temperatura,
+    ativo: rack.ativo !== false,
     equipamentos: [
       ...switches
         .filter((s) => s.rackId === rack.id)
         .map((s): EquipamentoDoRack => ({
           id: s.id, nome: s.nome, tipo: "Switch", detalhe: s.modelo, portas: s.portasTotal,
-          rackPosicaoU: s.rackPosicaoU, alturaU: s.alturaU,
+          rackPosicaoU: s.rackPosicaoU, alturaU: s.alturaU, ativo: s.ativo !== false,
         })),
       ...patchPanels
         .filter((p) => p.rackId === rack.id)
         .map((p): EquipamentoDoRack => ({
           id: p.id, nome: p.nome, tipo: "Patch panel", detalhe: p.categoria, portas: p.portasTotal,
-          rackPosicaoU: p.rackPosicaoU, alturaU: p.alturaU,
+          rackPosicaoU: p.rackPosicaoU, alturaU: p.alturaU, ativo: p.ativo !== false,
         })),
     ],
   }));

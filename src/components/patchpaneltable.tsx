@@ -42,15 +42,15 @@ function PatchPanelTable({
               const percentual = calcularPercentual(pp.portasUsadas, pp.portasTotal);
 
               return (
-                <tr key={pp.id} className="border-b last:border-0 hover:bg-muted/40">
+                <tr key={pp.id} className={`border-b last:border-0 hover:bg-muted/40 ${!pp.ativo ? "bg-muted/40 text-muted-foreground" : ""}`}>
                   <td className="py-3 pr-4">
                     <button
                       type="button"
-                      className="font-medium text-blue-600 hover:underline"
+                      className={`font-medium hover:underline ${pp.ativo ? "text-blue-600" : "text-muted-foreground"}`}
                       aria-expanded={equipamentoSelecionadoId === pp.id}
                       onClick={() => aoSelecionar(pp.id)}
                     >
-                      {pp.nome}
+                      {pp.nome}{!pp.ativo && <span className="ml-2 text-xs font-normal">· Inativo</span>}
                     </button>
                   </td>
                   <td className="py-3 pr-4">{pp.rack}</td>

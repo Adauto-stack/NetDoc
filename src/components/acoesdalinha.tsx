@@ -5,9 +5,10 @@ interface AcoesDaLinhaProps {
   nome: string;
   editarPara: string;
   aoExcluir: () => void;
+  excluirDesabilitado?: boolean;
 }
 
-function AcoesDaLinha({ nome, editarPara, aoExcluir }: AcoesDaLinhaProps) {
+function AcoesDaLinha({ nome, editarPara, aoExcluir, excluirDesabilitado = false }: AcoesDaLinhaProps) {
   return (
     <div className="flex items-center justify-end gap-1">
       <Link
@@ -18,7 +19,7 @@ function AcoesDaLinha({ nome, editarPara, aoExcluir }: AcoesDaLinhaProps) {
         <Pencil size={14} />
         Editar
       </Link>
-      <button
+      {!excluirDesabilitado && <button
         type="button"
         onClick={aoExcluir}
         aria-label={`Excluir ${nome}`}
@@ -26,7 +27,7 @@ function AcoesDaLinha({ nome, editarPara, aoExcluir }: AcoesDaLinhaProps) {
       >
         <Trash2 size={14} />
         Excluir
-      </button>
+      </button>}
     </div>
   );
 }

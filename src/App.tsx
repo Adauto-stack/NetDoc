@@ -28,6 +28,7 @@ import EditarRack from "./pages/editarRack";
 import Acesso from "./pages/acesso";
 import Usuarios from "./pages/usuarios";
 import Dispositivos from "./pages/dispositivos";
+import Historico from "./pages/Historico";
 import Layout from "./components/layout";
 import { AuthProvider } from "./components/authprovider";
 import { useAuth } from "./components/useauth";
@@ -126,6 +127,7 @@ function Aplicacao() {
                   <Route path="/etiquetas" element={<Etiquetas />} />
                   <Route path="/relatorios" element={<Relatorios />} />
                   <Route path="/usuarios" element={podeGerenciar ? <Usuarios /> : semPermissao} />
+                  <Route path="/historico" element={podeGerenciar ? <Historico /> : semPermissao} />
                   <Route path="/configuracoes" element={podeGerenciar ? <Configuracoes /> : semPermissao} />
                   <Route path="/configuracoes/adicionar-local" element={podeGerenciar ? <AdicionarLocal /> : semPermissao} />
                   <Route path="/configuracoes/adicionar-rack" element={podeGerenciar ? <AdicionarRacks /> : semPermissao} />

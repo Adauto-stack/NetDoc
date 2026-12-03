@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { executarComHistorico } from "../historico";
 import pool from "../db";
 
 const router = Router();
@@ -29,7 +30,7 @@ router.get("/teste", async (_req, res) => {
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao FROM locais ORDER BY bloco, nome",
+      "SELECT id::text, nome, bloco, descricao, ativo FROM locais ORDER BY bloco, nome",
     );
     return res.json({ data: result.rows });
   } catch (error) {
@@ -42,7 +43,7 @@ router.get("/:id", async (req, res) => {
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao FROM locais WHERE id = $1",
+      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE id = $1",
       [id],
     );
     if (result.rowCount === 0) return res.status(404).json({ mensagem: "Local não encontrado." });
@@ -58,12 +59,24 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ mensagem: "Informe o nome e o bloco do local." });
   }
   try {
-    const result = await pool.query(
-      `INSERT INTO locais (nome, bloco, descricao) VALUES ($1, $2, $3)
-       RETURNING id::text, nome, bloco, descricao`,
-      [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null],
-    );
-    return res.status(201).json({ data: result.rows[0] });
+    const data = await executarComHistorico(req, async (client, registrar) => {
+      const result = await client.query(
+        `INSERT INTO locais (nome, bloco, descricao) VALUES ($1, $2, $3)
+         RETURNING id::text, nome, bloco, descricao, ativo`,
+        [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null],
+      );
+      const snapshot = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1", [result.rows[0].id]);
+      await registrar({
+        entidade: "local",
+        entidadeId: result.rows[0].id,
+        acao: "criar",
+        descricao: `Criou o local ${result.rows[0].nome} (${result.rows[0].bloco}).`,
+        antes: null,
+        depois: snapshot.rows[0].snapshot,
+      });
+      return result.rows[0];
+    });
+    return res.status(201).json({ data });
   } catch (error) {
     return responderErro(res, error, "cadastrar");
   }
@@ -77,13 +90,27 @@ router.put("/:id", async (req, res) => {
     return res.status(400).json({ mensagem: "Informe o nome e o bloco do local." });
   }
   try {
-    const result = await pool.query(
-      `UPDATE locais SET nome = $1, bloco = $2, descricao = $3 WHERE id = $4
-       RETURNING id::text, nome, bloco, descricao`,
-      [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null, id],
-    );
-    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Local não encontrado." });
-    return res.json({ data: result.rows[0] });
+    const data = await executarComHistorico(req, async (client, registrar) => {
+      const anterior = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1 FOR UPDATE", [id]);
+      if (!anterior.rowCount) return null;
+      const result = await client.query(
+        `UPDATE locais SET nome = $1, bloco = $2, descricao = $3 WHERE id = $4
+         RETURNING id::text, nome, bloco, descricao, ativo`,
+        [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null, id],
+      );
+      const atual = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1", [id]);
+      await registrar({
+        entidade: "local",
+        entidadeId: id,
+        acao: "editar",
+        descricao: `Editou as informações do local ${result.rows[0].nome}.`,
+        antes: anterior.rows[0].snapshot,
+        depois: atual.rows[0].snapshot,
+      });
+      return result.rows[0];
+    });
+    if (!data) return res.status(404).json({ mensagem: "Local não encontrado." });
+    return res.json({ data });
   } catch (error) {
     return responderErro(res, error, "atualizar");
   }
@@ -93,30 +120,41 @@ router.delete("/:id", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
-    const local = await pool.query("SELECT id FROM locais WHERE id = $1", [id]);
-    if (local.rowCount === 0) return res.status(404).json({ mensagem: "Local não encontrado." });
-
-    const dependencias = await pool.query(
-      `SELECT
-        (SELECT count(*) FROM racks WHERE local_id = $1) AS racks,
-        (SELECT count(*) FROM switches s JOIN racks r ON r.id = s.rack_id WHERE r.local_id = $1) AS switches,
-        (SELECT count(*) FROM patch_panels p JOIN racks r ON r.id = p.rack_id WHERE r.local_id = $1) AS patch_panels,
-        (SELECT count(*) FROM pontos_rede WHERE local_id = $1) AS pontos`,
-      [id],
-    );
-    const counts = dependencias.rows[0] as Record<string, string>;
-    const relacionados = [
-      Number(counts.racks) > 0 && `${counts.racks} rack(s)`,
-      Number(counts.switches) > 0 && `${counts.switches} switch(es)`,
-      Number(counts.patch_panels) > 0 && `${counts.patch_panels} patch panel(s)`,
-      Number(counts.pontos) > 0 && `${counts.pontos} ponto(s) de rede`,
-    ].filter(Boolean);
-    if (relacionados.length > 0) {
-      return res.status(409).json({
-        mensagem: `Não é possível excluir: este local possui ${relacionados.join(", ")}. Remova ou reassocie esses registros primeiro.`,
+    const desativado = await executarComHistorico(req, async (client, registrar) => {
+      const local = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1 FOR UPDATE", [id]);
+      if (!local.rowCount) return false;
+      if (!local.rows[0].snapshot.ativo) return false;
+      const [racks, switches, patchPanels, pontos, dispositivos] = await Promise.all([
+        client.query("SELECT to_jsonb(r) AS snapshot FROM racks r WHERE local_id = $1", [id]),
+        client.query("SELECT to_jsonb(s) AS snapshot FROM switches s JOIN racks r ON r.id = s.rack_id WHERE r.local_id = $1", [id]),
+        client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p JOIN racks r ON r.id = p.rack_id WHERE r.local_id = $1", [id]),
+        client.query("SELECT to_jsonb(p) AS snapshot FROM pontos_rede p WHERE local_id = $1", [id]),
+        client.query("SELECT to_jsonb(d) AS snapshot FROM dispositivos d WHERE local_id = $1", [id]),
+      ]);
+      await client.query("UPDATE locais SET ativo = false WHERE id = $1", [id]);
+      const updated = await client.query(
+        "SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1",
+        [id],
+      );
+      const snapshotArray = (result: typeof racks) => result.rows.map((row) => row.snapshot);
+      await registrar({
+        entidade: "local",
+        entidadeId: id,
+        acao: "desativar",
+        descricao: `Desativou o local ${local.rows[0].snapshot.nome} e os registros associados.`,
+        antes: {
+          local: local.rows[0].snapshot,
+          racks: snapshotArray(racks),
+          switches: snapshotArray(switches),
+          patch_panels: snapshotArray(patchPanels),
+          pontos_rede: snapshotArray(pontos),
+          dispositivos: snapshotArray(dispositivos),
+        },
+        depois: updated.rows[0].snapshot,
       });
-    }
-    await pool.query("DELETE FROM locais WHERE id = $1", [id]);
+      return true;
+    });
+    if (!desativado) return res.status(404).json({ mensagem: "Local não encontrado ou já inativo." });
     return res.status(204).end();
   } catch (error) {
     return responderErro(res, error, "excluir");

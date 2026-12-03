@@ -6,6 +6,7 @@ export interface PatchPanelAdmin {
   alturaU: number;
   portasTotal: number;
   categoria: string;
+  ativo?: boolean;
 }
 
 // Dados enviados pelo formulário (o id é gerado pelo sistema)

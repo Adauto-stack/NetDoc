@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { StretchHorizontal } from "lucide-react";
 import type { RackView } from "./inventarioviews";
 
-function RackCard({ nome, local, tamanhoU, temperatura, equipamentos }: RackView) {
+function RackCard({ nome, local, tamanhoU, temperatura, equipamentos, ativo }: RackView) {
   const porUnidade = new Map<number, (typeof equipamentos)[number]>();
   for (const equipamento of equipamentos) {
     if (equipamento.rackPosicaoU === null) continue;
@@ -44,14 +44,14 @@ function RackCard({ nome, local, tamanhoU, temperatura, equipamentos }: RackView
   }
 
   return (
-    <Card className="p-6">
+    <Card className={`p-6 ${!ativo ? "border-muted-foreground/30 bg-muted/40 text-muted-foreground" : ""}`}>
       <div className="flex items-center gap-3 mb-5">
-        <span className="bg-blue-50 text-blue-600 p-2 rounded-lg">
+        <span className={`rounded-lg p-2 ${ativo ? "bg-blue-50 text-blue-600" : "bg-muted text-muted-foreground"}`}>
           <StretchHorizontal size={20} strokeWidth={2} />
         </span>
         <div>
-          <p className="text-blue-600 font-semibold">{nome}</p>
-          <p className="text-sm text-muted-foreground">{local}</p>
+          <p className={`font-semibold ${ativo ? "text-blue-600" : "text-muted-foreground"}`}>{nome}</p>
+          <p className="text-sm text-muted-foreground">{local}{!ativo && " · Inativo"}</p>
         </div>
       </div>
 
@@ -99,6 +99,7 @@ function RackCard({ nome, local, tamanhoU, temperatura, equipamentos }: RackView
                 <p className="truncate text-xs text-muted-foreground">
                   {item.tipo} · {item.detalhe} · {item.alturaU}U ·{" "}
                   {item.rackPosicaoU === null ? "Posição não definida" : `U${item.rackPosicaoU}`}
+                  {!item.ativo && " · Inativo"}
                 </p>
               </div>
               <span className="shrink-0 text-xs text-muted-foreground">{item.portas} portas</span>

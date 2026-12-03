@@ -84,7 +84,7 @@ function AdicionarRacks() {
                     <SelectValue placeholder="Selecione um local" />
                   </SelectTrigger>
                   <SelectContent>
-                    {locais.map((local) => (
+                    {locais.filter((local) => local.ativo !== false).map((local) => (
                       <SelectItem key={local.id} value={local.id}>
                         {local.nome} ({local.bloco})
                       </SelectItem>
@@ -121,7 +121,7 @@ function AdicionarRacks() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit" disabled={salvando || locais.length === 0}>
+                <Button type="submit" disabled={salvando || locais.every((local) => local.ativo === false)}>
                   {salvando ? "Salvando..." : "Salvar"}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => navigate("/configuracoes")}>

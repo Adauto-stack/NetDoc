@@ -108,7 +108,7 @@ function FormPatchPanel({ inicial, aoSalvar, aoCancelar }: FormPatchPanelProps) 
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
-                  {racks.map((rack) => (
+                  {racks.filter((rack) => rack.ativo !== false || rack.id === rackId).map((rack) => (
                     <SelectItem key={rack.id} value={rack.id}>
                       {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Local não informado"}
                     </SelectItem>

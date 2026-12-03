@@ -56,6 +56,7 @@ function mapearDados(dados: DadosTopologia) {
       uplink: item.uplink,
       portasTotal: item.portasTotal,
       status: statusSwitch(item.status),
+      ativo: item.ativo,
     })),
     patchPanels: dados.patchPanels.map((item): PatchPanelAdmin => ({
       id: item.id,
@@ -65,6 +66,7 @@ function mapearDados(dados: DadosTopologia) {
       alturaU: item.alturaU,
       portasTotal: item.portasTotal,
       categoria: item.categoria,
+      ativo: item.ativo,
     })),
     pontos: dados.pontos.map((item): PontoAdmin => ({
       id: item.nome,
@@ -76,6 +78,7 @@ function mapearDados(dados: DadosTopologia) {
       portaSW: item.portaSW,
       categoria: item.categoria,
       status: statusPonto(item.status),
+      ativo: item.ativo,
     })),
   };
 }

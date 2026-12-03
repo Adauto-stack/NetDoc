@@ -95,7 +95,7 @@ function EditarRack() {
                   <Select value={localId} onValueChange={(valor) => setLocalId(valor ?? "")}>
                     <SelectTrigger id="local"><SelectValue placeholder="Selecione um local" /></SelectTrigger>
                     <SelectContent>
-                      {locais.map((local) => (
+                      {locais.filter((local) => local.ativo !== false).map((local) => (
                         <SelectItem key={local.id} value={local.id}>{local.nome} ({local.bloco})</SelectItem>
                       ))}
                     </SelectContent>

@@ -200,7 +200,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                     limpar("local");
                   }}
                   erro={erros.local}
-                  locais={locais}
+                  locais={locais.filter((item) => item.ativo !== false)}
                 />
               </div>
 
@@ -249,7 +249,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
           {etapa === 1 && (
             <EtapaEquipamento
               tipo="switch"
-              opcoes={switches.map((s) => ({
+              opcoes={switches.filter((s) => s.ativo !== false).map((s) => ({
                 id: s.id,
                 rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não informado"}`,
               }))}
@@ -276,7 +276,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
             <>
               <EtapaEquipamento
                 tipo="patch"
-                opcoes={patchPanels.map((p) => ({
+                opcoes={patchPanels.filter((p) => p.ativo !== false).map((p) => ({
                   id: p.id,
                   rotulo: `${p.nome} · ${p.categoria} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === p.rackId)?.localId)?.nome ?? "Não informado"}`,
                 }))}

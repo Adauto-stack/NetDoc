@@ -123,7 +123,7 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
                   <SelectValue placeholder="Selecione um rack" />
                 </SelectTrigger>
                 <SelectContent>
-                  {racks.map((rack) => (
+                  {racks.filter((rack) => rack.ativo !== false || rack.id === rackId).map((rack) => (
                     <SelectItem key={rack.id} value={rack.id}>
                       {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Local não informado"}
                     </SelectItem>

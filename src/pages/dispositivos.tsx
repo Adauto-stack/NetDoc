@@ -49,6 +49,7 @@ function Dispositivos() {
   const { usuario } = useAuth();
   const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
   const { locais, pontos, switches } = useEquipamentos();
+  const locaisAtivos = locais.filter((local) => local.ativo !== false);
   const [dispositivos, setDispositivos] = useState<DispositivoRegistro[]>([]);
   const [filtro, setFiltro] = useState<FiltroDispositivo>("todos");
   const [formulario, setFormulario] = useState<FormularioDispositivo>(FORMULARIO_VAZIO);
@@ -93,7 +94,7 @@ function Dispositivos() {
   }, []);
 
   function iniciarCadastro() {
-    setFormulario({ ...FORMULARIO_VAZIO, localId: locais[0]?.id ?? "" });
+    setFormulario({ ...FORMULARIO_VAZIO, localId: locaisAtivos[0]?.id ?? "" });
     setEditandoId(null);
     setMostrarFormulario(true);
     setErro(null);
@@ -146,7 +147,7 @@ function Dispositivos() {
   }
 
   async function remover(dispositivo: DispositivoRegistro) {
-    if (!window.confirm(`Excluir ${dispositivo.identificacao}? Esta ação não pode ser desfeita.`)) return;
+    if (!window.confirm(`Excluir ${dispositivo.identificacao}? Essa ação ficará registrada e poderá ser desfeita no Histórico.`)) return;
     setErro(null);
     setSucesso(null);
     try {
@@ -161,7 +162,7 @@ function Dispositivos() {
   const dispositivosFiltrados = filtro === "todos"
     ? dispositivos
     : dispositivos.filter((item) => item.categoria === filtro);
-  const pontosDoLocal = pontos.filter((ponto) => ponto.localId === formulario.localId);
+  const pontosDoLocal = pontos.filter((ponto) => ponto.localId === formulario.localId && ponto.ativo !== false);
 
   return (
     <div className="space-y-5">
@@ -222,7 +223,7 @@ function Dispositivos() {
                   onChange={(event) => setFormulario((atual) => ({ ...atual, localId: event.target.value, pontoId: "" }))}
                 >
                   <option value="">Selecione um local</option>
-                  {locais.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.bloco}</option>)}
+                  {locaisAtivos.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.bloco}</option>)}
                 </select>
               </label>
 
@@ -256,11 +257,11 @@ function Dispositivos() {
                 </select>
               </label>
 
-              {locais.length === 0 && (
+              {locaisAtivos.length === 0 && (
                 <p className="text-sm text-amber-700 sm:col-span-2">Cadastre um local em Configurações → Infraestrutura antes de adicionar dispositivos.</p>
               )}
               <div className="flex gap-2 sm:col-span-2">
-                <Button type="submit" disabled={salvando || locais.length === 0}>
+                <Button type="submit" disabled={salvando || locaisAtivos.length === 0}>
                   <Save size={16} /> {salvando ? "Salvando..." : "Salvar"}
                 </Button>
                 <Button type="button" variant="outline" onClick={cancelarEdicao}>
@@ -316,11 +317,11 @@ function Dispositivos() {
               </thead>
               <tbody>
                 {dispositivosFiltrados.map((dispositivo) => (
-                  <tr key={dispositivo.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <tr key={dispositivo.id} className={`border-b last:border-0 hover:bg-muted/40 ${dispositivo.ativo === false ? "bg-muted/40 text-muted-foreground" : ""}`}>
                     <td className="py-3 pr-4">
                       <span className="flex items-center gap-2 font-medium">
                         {dispositivo.categoria === "rede" ? <Router size={15} className="text-cyan-600" /> : <Laptop size={15} className="text-blue-600" />}
-                        {dispositivo.identificacao}
+                        {dispositivo.identificacao}{dispositivo.ativo === false && <span className="text-xs font-normal text-muted-foreground">· Inativo</span>}
                       </span>
                     </td>
                     <td className="py-3 pr-4">{dispositivo.tipo}</td>
@@ -331,7 +332,7 @@ function Dispositivos() {
                         ? `${dispositivo.switchNome} · porta ${dispositivo.portaSW}`
                         : "Não documentada"}
                     </td>
-                    <td className="py-3 pr-4">{dispositivo.status}</td>
+                    <td className="py-3 pr-4">{dispositivo.ativo === false ? "Inativo" : dispositivo.status}</td>
                     {podeEditar && (
                       <td className="py-2">
                         <div className="flex justify-end gap-1">

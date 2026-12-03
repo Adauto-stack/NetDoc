@@ -3,6 +3,7 @@ export interface LocalRegistro {
   nome: string;
   bloco: string;
   descricao: string | null;
+  ativo?: boolean;
 }
 
 export interface RackRegistro {
@@ -13,6 +14,7 @@ export interface RackRegistro {
   temperatura: number | string | null;
   localNome?: string;
   localBloco?: string;
+  ativo?: boolean;
 }
 
 export interface EquipamentoTopologia {
@@ -22,6 +24,7 @@ export interface EquipamentoTopologia {
   localId: string;
   rackPosicaoU: number | null;
   alturaU: number;
+  ativo?: boolean;
 }
 
 export interface SwitchTopologia extends EquipamentoTopologia {
@@ -29,12 +32,14 @@ export interface SwitchTopologia extends EquipamentoTopologia {
   ip: string;
   uplink: string;
   status: string;
+  ativo?: boolean;
   portasTotal: number;
 }
 
 export interface PatchPanelTopologia extends EquipamentoTopologia {
   portasTotal: number;
   categoria: string;
+  ativo?: boolean;
 }
 
 export interface PontoTopologia {
@@ -47,6 +52,7 @@ export interface PontoTopologia {
   portaSW: number;
   categoria: string;
   status: string;
+  ativo?: boolean;
 }
 
 export interface DispositivoRegistro {
@@ -60,6 +66,7 @@ export interface DispositivoRegistro {
   switchNome: string | null;
   portaSW: number | null;
   status: string;
+  ativo?: boolean;
 }
 
 export interface PosicaoTopologia {

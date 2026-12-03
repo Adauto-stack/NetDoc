@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { executarComHistorico } from "../historico";
 import pool from "../db";
 
 const router = Router();
@@ -39,11 +40,16 @@ function validar(body: unknown) {
   return { nome, rackId, portasTotal, categoria, rackPosicaoU, alturaU };
 }
 
+async function rackAtivo(rackId: string) {
+  const result = await pool.query("SELECT ativo FROM racks WHERE id = $1", [rackId]);
+  return result.rows[0]?.ativo === true;
+}
+
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
       `SELECT id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
-        altura_u AS "alturaU", portas_total AS "portasTotal", categoria
+        altura_u AS "alturaU", portas_total AS "portasTotal", categoria, ativo
        FROM patch_panels ORDER BY nome`,
     );
     return res.json({ data: result.rows });
@@ -56,14 +62,24 @@ router.post("/", async (req, res) => {
   const dados = validar(req.body);
   if (!dados) return res.status(400).json({ mensagem: "Preencha os dados do patch panel corretamente." });
   try {
-    const result = await pool.query(
-      `INSERT INTO patch_panels (nome, rack_id, portas_total, categoria, rack_posicao_u, altura_u)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
-         altura_u AS "alturaU", portas_total AS "portasTotal", categoria`,
-      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU],
-    );
-    return res.status(201).json({ data: result.rows[0] });
+    if (!(await rackAtivo(dados.rackId))) return res.status(400).json({ mensagem: "Associe o patch panel a um rack ativo." });
+    const data = await executarComHistorico(req, async (client, registrar) => {
+      const result = await client.query(
+        `INSERT INTO patch_panels (nome, rack_id, portas_total, categoria, rack_posicao_u, altura_u)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
+           altura_u AS "alturaU", portas_total AS "portasTotal", categoria, ativo`,
+        [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU],
+      );
+      const snapshot = await client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p WHERE id = $1", [result.rows[0].id]);
+      await registrar({
+        entidade: "patch_panel", entidadeId: result.rows[0].id, acao: "criar",
+        descricao: `Cadastrou o patch panel ${result.rows[0].nome}.`,
+        antes: null, depois: snapshot.rows[0].snapshot,
+      });
+      return result.rows[0];
+    });
+    return res.status(201).json({ data });
   } catch (error) {
     return responderErro(res, error, "cadastrar");
   }
@@ -75,15 +91,27 @@ router.put("/:id", async (req, res) => {
   const dados = validar(req.body);
   if (!dados) return res.status(400).json({ mensagem: "Preencha os dados do patch panel corretamente." });
   try {
-    const result = await pool.query(
-      `UPDATE patch_panels SET nome = $1, rack_id = $2, portas_total = $3, categoria = $4,
-        rack_posicao_u = $5, altura_u = $6 WHERE id = $7
-       RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
-         altura_u AS "alturaU", portas_total AS "portasTotal", categoria`,
-      [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU, id],
-    );
-    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Patch panel não encontrado." });
-    return res.json({ data: result.rows[0] });
+    if (!(await rackAtivo(dados.rackId))) return res.status(400).json({ mensagem: "Associe o patch panel a um rack ativo." });
+    const data = await executarComHistorico(req, async (client, registrar) => {
+      const anterior = await client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p WHERE id = $1 FOR UPDATE", [id]);
+      if (!anterior.rowCount) return null;
+      const result = await client.query(
+        `UPDATE patch_panels SET nome = $1, rack_id = $2, portas_total = $3, categoria = $4,
+          rack_posicao_u = $5, altura_u = $6 WHERE id = $7
+         RETURNING id::text, nome, rack_id::text AS "rackId", rack_posicao_u AS "rackPosicaoU",
+           altura_u AS "alturaU", portas_total AS "portasTotal", categoria, ativo`,
+        [dados.nome, dados.rackId, dados.portasTotal, dados.categoria, dados.rackPosicaoU, dados.alturaU, id],
+      );
+      const atual = await client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p WHERE id = $1", [id]);
+      await registrar({
+        entidade: "patch_panel", entidadeId: id, acao: "editar",
+        descricao: `Editou as informações do patch panel ${result.rows[0].nome}.`,
+        antes: anterior.rows[0].snapshot, depois: atual.rows[0].snapshot,
+      });
+      return result.rows[0];
+    });
+    if (!data) return res.status(404).json({ mensagem: "Patch panel não encontrado." });
+    return res.json({ data });
   } catch (error) {
     return responderErro(res, error, "atualizar");
   }
@@ -93,13 +121,22 @@ router.delete("/:id", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ mensagem: "Identificador de patch panel inválido." });
   try {
-    const dependencias = await pool.query("SELECT count(*) FROM pontos_rede WHERE patch_panel_id = $1", [id]);
-    const count = Number(dependencias.rows[0].count);
-    const existe = await pool.query("SELECT 1 FROM patch_panels WHERE id = $1", [id]);
-    if (existe.rowCount === 0) return res.status(404).json({ mensagem: "Patch panel não encontrado." });
-    if (count > 0) return res.status(409).json({ mensagem: `Não é possível excluir: há ${count} ponto(s) de rede associado(s) a este patch panel.` });
-    const result = await pool.query("DELETE FROM patch_panels WHERE id = $1", [id]);
-    if (result.rowCount === 0) return res.status(404).json({ mensagem: "Patch panel não encontrado." });
+    const deleted = await executarComHistorico(req, async (client, registrar) => {
+      const snapshot = await client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p WHERE id = $1 FOR UPDATE", [id]);
+      if (!snapshot.rowCount) return { state: "missing" as const };
+      const dependencias = await client.query("SELECT count(*) FROM pontos_rede WHERE patch_panel_id = $1", [id]);
+      const count = Number(dependencias.rows[0].count);
+      if (count > 0) return { state: "blocked" as const, count };
+      await client.query("DELETE FROM patch_panels WHERE id = $1", [id]);
+      await registrar({
+        entidade: "patch_panel", entidadeId: id, acao: "excluir",
+        descricao: `Excluiu o patch panel ${snapshot.rows[0].snapshot.nome}.`,
+        antes: snapshot.rows[0].snapshot, depois: null,
+      });
+      return { state: "deleted" as const };
+    });
+    if (deleted.state === "missing") return res.status(404).json({ mensagem: "Patch panel não encontrado." });
+    if (deleted.state === "blocked") return res.status(409).json({ mensagem: `Não é possível excluir: há ${deleted.count} ponto(s) de rede associado(s) a este patch panel.` });
     return res.status(204).end();
   } catch (error) {
     return responderErro(res, error, "excluir");

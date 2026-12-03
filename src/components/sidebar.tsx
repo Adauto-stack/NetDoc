@@ -10,10 +10,12 @@ import {
   FileChartColumnIncreasing,
   Laptop,
   Settings,
-  Waypoints
+  Waypoints,
+  History,
+  LogOut,
+  Users,
 } from "lucide-react";
 import SidebarLink, { type ItemDeMenu } from "./sidebarlink";
-import { LogOut, Users } from "lucide-react";
 import { ROTULOS_CARGO, type Usuario } from "./authcontext";
 
 const menuPrincipal: ItemDeMenu[] = [
@@ -32,6 +34,7 @@ const menuPrincipal: ItemDeMenu[] = [
 
 const menuSistema: ItemDeMenu[] = [
   { name: "Usuários", icon: Users, path: "/usuarios" },
+  { name: "Histórico", icon: History, path: "/historico" },
   { name: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 

@@ -47,15 +47,15 @@ function PontosDeRedeTable() {
             </thead>
             <tbody>
               {linhasDePontos.map((ponto) => (
-                <tr key={ponto.id} className="border-b last:border-0 hover:bg-muted/40">
+                <tr key={ponto.id} className={`border-b last:border-0 hover:bg-muted/40 ${!ponto.ativo ? "bg-muted/40 text-muted-foreground" : ""}`}>
                   <td className="py-3 pr-4">
                     <button
                       type="button"
-                      className="font-medium text-blue-600 hover:underline"
+                      className={`font-medium hover:underline ${ponto.ativo ? "text-blue-600" : "text-muted-foreground"}`}
                       aria-expanded={pontoSelecionadoId === ponto.id}
                       onClick={() => setPontoSelecionadoId((id) => id === ponto.id ? null : ponto.id)}
                     >
-                      {ponto.id}
+                      {ponto.id}{!ponto.ativo && <span className="ml-2 text-xs font-normal">· Inativo</span>}
                     </button>
                   </td>
                   <td className="py-3 pr-4">{ponto.local}</td>
@@ -67,7 +67,7 @@ function PontosDeRedeTable() {
                     <CategoriaBadge categoria={ponto.categoria} />
                   </td>
                   <td className="py-3 pr-4">
-                    <StatusBadge status={ponto.status} />
+                    <StatusBadge status={ponto.ativo ? ponto.status : "Inativo"} />
                   </td>
                 </tr>
               ))}

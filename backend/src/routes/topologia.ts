@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { exigirCargos } from "../auth";
+import { executarComHistorico } from "../historico";
 import pool from "../db";
 
 const router = Router();
@@ -7,33 +8,33 @@ const router = Router();
 router.get("/", async (_req, res) => {
   try {
     const [locais, racks, switches, patchPanels, pontos, dispositivos] = await Promise.all([
-      pool.query("SELECT id::text, nome, bloco, descricao FROM locais ORDER BY bloco, nome"),
+      pool.query("SELECT id::text, nome, bloco, descricao, ativo FROM locais ORDER BY bloco, nome"),
       pool.query(
-        `SELECT id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura
+        `SELECT id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura, ativo
          FROM racks ORDER BY nome`,
       ),
       pool.query(
         `SELECT s.id::text, s.nome, s.modelo, s.rack_id::text AS "rackId",
           s.rack_posicao_u AS "rackPosicaoU", s.altura_u AS "alturaU",
           r.local_id::text AS "localId", host(s.ip) AS ip, s.uplink, s.status,
-          s.portas_total AS "portasTotal"
+          s.portas_total AS "portasTotal", s.ativo
          FROM switches s JOIN racks r ON r.id = s.rack_id ORDER BY s.nome`,
       ),
       pool.query(
         `SELECT p.id::text, p.nome, p.rack_id::text AS "rackId",
           p.rack_posicao_u AS "rackPosicaoU", p.altura_u AS "alturaU",
-          r.local_id::text AS "localId", p.portas_total AS "portasTotal", p.categoria
+          r.local_id::text AS "localId", p.portas_total AS "portasTotal", p.categoria, p.ativo
          FROM patch_panels p JOIN racks r ON r.id = p.rack_id ORDER BY p.nome`,
       ),
       pool.query(
         `SELECT id::text, nome, local_id::text AS "localId", patch_panel_id::text AS "patchPanelId",
-          porta_pp AS "portaPP", switch_id::text AS "switchId", porta_sw AS "portaSW", categoria, status
+          porta_pp AS "portaPP", switch_id::text AS "switchId", porta_sw AS "portaSW", categoria, status, ativo
          FROM pontos_rede ORDER BY nome`,
       ),
       pool.query(
         `SELECT d.id::text, d.identificacao, d.categoria, d.tipo,
           d.local_id::text AS "localId", d.ponto_rede_id::text AS "pontoId",
-          p.nome AS "pontoNome", s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status
+          p.nome AS "pontoNome", s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status, d.ativo
          FROM dispositivos d
          LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
          LEFT JOIN switches s ON s.id = p.switch_id
@@ -85,17 +86,29 @@ router.put("/layout", exigirCargos("administrador", "gerente"), async (req, res)
     return res.status(400).json({ mensagem: "Uma ou mais posições informadas são inválidas." });
   }
   try {
-    const result = await pool.query(
-      `INSERT INTO topologia_layout (id, posicoes, atualizado_por, atualizado_em)
-       VALUES (true, $1::jsonb, $2, now())
-       ON CONFLICT (id) DO UPDATE
-         SET posicoes = EXCLUDED.posicoes,
-             atualizado_por = EXCLUDED.atualizado_por,
-             atualizado_em = EXCLUDED.atualizado_em
-       RETURNING posicoes`,
-      [JSON.stringify(posicoes), req.usuario?.id],
-    );
-    return res.json({ data: result.rows[0].posicoes });
+    const data = await executarComHistorico(req, async (client, registrar) => {
+      const anterior = await client.query("SELECT to_jsonb(t) AS snapshot FROM topologia_layout t WHERE id = true FOR UPDATE");
+      const result = await client.query(
+        `INSERT INTO topologia_layout (id, posicoes, atualizado_por, atualizado_em)
+         VALUES (true, $1::jsonb, $2, now())
+         ON CONFLICT (id) DO UPDATE
+           SET posicoes = EXCLUDED.posicoes,
+               atualizado_por = EXCLUDED.atualizado_por,
+               atualizado_em = EXCLUDED.atualizado_em
+         RETURNING posicoes`,
+        [JSON.stringify(posicoes), req.usuario?.id],
+      );
+      const atual = await client.query("SELECT to_jsonb(t) AS snapshot FROM topologia_layout t WHERE id = true");
+      await registrar({
+        entidade: "topologia", entidadeId: "true",
+        acao: anterior.rowCount ? "layout" : "layout",
+        descricao: "Salvou o posicionamento visual da topologia.",
+        antes: anterior.rows[0]?.snapshot ?? null,
+        depois: atual.rows[0].snapshot,
+      });
+      return result.rows[0].posicoes;
+    });
+    return res.json({ data });
   } catch (error) {
     console.error("Erro ao salvar o layout da topologia:", error);
     return res.status(500).json({ mensagem: "Não foi possível salvar o layout da topologia." });

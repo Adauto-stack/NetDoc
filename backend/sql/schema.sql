@@ -18,6 +18,7 @@ create table locais (
   nome       text not null,
   bloco      text not null,
   descricao  text,
+  ativo      boolean not null default true,
   criado_em  timestamptz not null default now(),
   constraint locais_nome_bloco_unico unique (nome, bloco)
 );
@@ -32,6 +33,7 @@ create table racks (
   tamanho_u    integer not null
                check (tamanho_u in (4, 6, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48)),
   temperatura  numeric(4,1),
+  ativo        boolean not null default true,
   criado_em    timestamptz not null default now()
 );
 
@@ -48,6 +50,7 @@ create table switches (
   portas_total  integer not null check (portas_total > 0),
   rack_posicao_u integer check (rack_posicao_u is null or rack_posicao_u >= 1),
   altura_u      integer not null default 1 check (altura_u >= 1),
+  ativo         boolean not null default true,
   status        text not null default 'Online'
                 check (status in ('Online', 'Manutenção', 'Offline')),
   criado_em     timestamptz not null default now()
@@ -64,6 +67,7 @@ create table patch_panels (
   rack_posicao_u integer check (rack_posicao_u is null or rack_posicao_u >= 1),
   altura_u      integer not null default 1 check (altura_u >= 1),
   categoria     text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
+  ativo         boolean not null default true,
   criado_em     timestamptz not null default now()
 );
 
@@ -82,6 +86,7 @@ create table pontos_rede (
   categoria       text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
   status          text not null default 'Ativo'
                   check (status in ('Ativo', 'Inativo', 'Defeito', 'Reservado')),
+  ativo           boolean not null default true,
   criado_em       timestamptz not null default now(),
   constraint pontos_porta_pp_unica unique (patch_panel_id, porta_pp),
   constraint pontos_porta_sw_unica unique (switch_id, porta_sw)
@@ -290,6 +295,34 @@ create table usuarios (
   criado_em  timestamptz not null default now()
 );
 
+-- Histórico administrativo; snapshots são mantidos apenas no backend.
+create table historico_acoes (
+  id              bigint generated always as identity primary key,
+  entidade        text not null check (entidade in (
+    'local', 'rack', 'switch', 'patch_panel', 'ponto_rede',
+    'dispositivo', 'teste', 'topologia'
+  )),
+  entidade_id     text not null,
+  acao            text not null check (acao in ('criar', 'editar', 'excluir', 'desativar', 'layout')),
+  descricao       text not null,
+  antes           jsonb,
+  depois          jsonb,
+  usuario_id      uuid references usuarios(id) on delete set null,
+  usuario_nome    text not null,
+  usuario_cargo   text not null check (usuario_cargo in ('administrador', 'gerente')),
+  criado_em       timestamptz not null default now(),
+  desfeito_em     timestamptz,
+  desfeito_por    uuid references usuarios(id) on delete set null
+);
+
+create index idx_historico_acoes_criado_em on historico_acoes (criado_em desc);
+create index idx_historico_acoes_entidade
+  on historico_acoes (entidade, entidade_id, criado_em desc);
+
+alter table historico_acoes enable row level security;
+revoke all on table historico_acoes from anon, authenticated;
+revoke all on sequence historico_acoes_id_seq from anon, authenticated;
+
 create table netdoc_bootstrap (
   id            smallint primary key check (id = 1),
   auth_user_id  uuid not null unique references auth.users(id) on delete cascade,
@@ -353,6 +386,7 @@ create table dispositivos (
   ponto_rede_id   bigint references pontos_rede(id) on delete set null,
   status          text not null default 'Ativo'
                   check (status in ('Ativo', 'Inativo', 'Manutenção')),
+  ativo           boolean not null default true,
   criado_em       timestamptz not null default now(),
   atualizado_em   timestamptz not null default now(),
   constraint dispositivos_tipo_categoria_check check (
@@ -377,3 +411,95 @@ alter table topologia_layout enable row level security;
 revoke all on table dispositivos from anon, authenticated;
 revoke all on table topologia_layout from anon, authenticated;
 revoke all on sequence dispositivos_id_seq from anon, authenticated;
+
+create or replace function public.desativar_registros_do_local()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.ativo and not new.ativo then
+    update public.racks set ativo = false where local_id = new.id;
+    update public.switches s set ativo = false
+      from public.racks r where s.rack_id = r.id and r.local_id = new.id;
+    update public.patch_panels p set ativo = false
+      from public.racks r where p.rack_id = r.id and r.local_id = new.id;
+    update public.pontos_rede set ativo = false where local_id = new.id;
+    update public.dispositivos set ativo = false where local_id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.reativar_registros_do_rack()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not old.ativo and new.ativo then
+    update public.switches set ativo = true where rack_id = new.id;
+    update public.patch_panels set ativo = true where rack_id = new.id;
+    update public.pontos_rede set ativo = true
+      where local_id = new.local_id and switch_id in (
+        select id from public.switches where rack_id = new.id and ativo
+      );
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.sincronizar_ativo_por_local()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  local_ativo boolean;
+begin
+  if tg_op = 'INSERT' or new.local_id is distinct from old.local_id then
+    select ativo into local_ativo from public.locais where id = new.local_id;
+    new.ativo := coalesce(local_ativo, false);
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.sincronizar_ativo_por_rack()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  rack_ativo boolean;
+begin
+  if tg_op = 'INSERT' or new.rack_id is distinct from old.rack_id then
+    select ativo into rack_ativo from public.racks where id = new.rack_id;
+    new.ativo := coalesce(rack_ativo, false);
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_desativar_registros_local
+after update of ativo on public.locais
+for each row execute function public.desativar_registros_do_local();
+create trigger trg_reativar_registros_rack
+after update on public.racks
+for each row when (not old.ativo and new.ativo)
+execute function public.reativar_registros_do_rack();
+create trigger trg_sincronizar_ativo_rack_local
+before insert or update on public.racks
+for each row execute function public.sincronizar_ativo_por_local();
+create trigger trg_sincronizar_ativo_switch_rack
+before insert or update on public.switches
+for each row execute function public.sincronizar_ativo_por_rack();
+create trigger trg_sincronizar_ativo_patch_panel_rack
+before insert or update on public.patch_panels
+for each row execute function public.sincronizar_ativo_por_rack();
+create trigger trg_sincronizar_ativo_ponto_local
+before insert or update on public.pontos_rede
+for each row execute function public.sincronizar_ativo_por_local();
+create trigger trg_sincronizar_ativo_dispositivo_local
+before insert or update on public.dispositivos
+for each row execute function public.sincronizar_ativo_por_local();
