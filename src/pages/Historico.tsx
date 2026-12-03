@@ -94,9 +94,18 @@ function Historico() {
           </div>
         </CardHeader>
         <CardContent>
-          {erro && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">{erro}</p>}
+          {erro && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+              <span>{erro}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => void carregar()}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
           {carregando ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">Carregando histórico...</p>
+          ) : erro && acoes.length === 0 ? (
+            <p role="status" className="py-8 text-center text-sm text-muted-foreground">O histórico não pôde ser carregado.</p>
           ) : acoes.length === 0 ? (
             <div className="py-10 text-center">
               <History className="mx-auto mb-3 text-muted-foreground" size={28} />

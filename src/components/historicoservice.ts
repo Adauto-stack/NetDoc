@@ -16,17 +16,22 @@ async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  if (!response.ok) {
-    let message = `Não foi possível concluir a operação (${response.status}).`;
-    try {
-      const body: { mensagem?: string } = await response.json();
-      if (body.mensagem) message = body.mensagem;
-    } catch {
-      // Use explicit HTTP error if the response isn't JSON.
+  const responseText = await response.text();
+  let body: { data?: T; mensagem?: string };
+  try {
+    body = JSON.parse(responseText) as { data?: T; mensagem?: string };
+  } catch {
+    if (!response.ok) {
+      throw new Error(`Não foi possível concluir a operação (${response.status}).`);
     }
-    throw new Error(message);
+    throw new Error(
+      "A API do histórico retornou uma resposta que não é JSON. Verifique o encaminhamento /api do Vercel e se o backend foi implantado.",
+    );
   }
-  const body: { data?: T } = await response.json();
+
+  if (!response.ok) {
+    throw new Error(body.mensagem ?? `Não foi possível concluir a operação (${response.status}).`);
+  }
   if (body.data === undefined) throw new Error("A resposta do histórico não contém os dados esperados.");
   return body.data;
 }
