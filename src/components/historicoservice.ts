@@ -37,7 +37,7 @@ async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function listarHistorico() {
-  return requisicao<AcaoHistorico[]>("/");
+  return requisicao<AcaoHistorico[]>("");
 }
 
 export function desfazerAcaoHistorico(id: string) {
