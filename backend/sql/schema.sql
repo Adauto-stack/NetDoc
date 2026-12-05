@@ -16,11 +16,11 @@
 create table locais (
   id         bigint generated always as identity primary key,
   nome       text not null,
-  bloco      text not null,
+  andar      text not null check (andar in ('Andar 1', 'Andar 2')),
   descricao  text,
   ativo      boolean not null default true,
   criado_em  timestamptz not null default now(),
-  constraint locais_nome_bloco_unico unique (nome, bloco)
+  constraint locais_nome_andar_unico unique (nome, andar)
 );
 
 -- ------------------------------------------------------------
@@ -294,6 +294,161 @@ create table usuarios (
   ultima_atividade_em timestamptz not null default now(),
   criado_em  timestamptz not null default now()
 );
+
+create table manutencao_codigo_contadores (
+  prefixo text primary key,
+  ultimo_numero bigint not null check (ultimo_numero > 0)
+);
+
+create table manutencao_ocorrencias (
+  id bigint generated always as identity primary key,
+  codigo text not null unique,
+  tipo_alvo text not null check (tipo_alvo in ('rack', 'switch', 'patch_panel', 'dispositivo', 'ponto_rede')),
+  alvo_id text not null,
+  alvo_nome text not null,
+  local_id bigint references locais(id) on delete set null,
+  local_nome text not null,
+  andar text check (andar is null or andar in ('Andar 1', 'Andar 2')),
+  motivo_codigo text not null,
+  motivo text not null,
+  outro_motivo text,
+  descricao text not null,
+  prioridade text not null check (prioridade in ('alta', 'media', 'baixa')),
+  classificacao text not null check (classificacao in ('manutencao', 'risco', 'emergencia')),
+  status text not null default 'ocorrencia'
+    check (status in ('ocorrencia', 'em_andamento', 'resolvido')),
+  origem text not null default 'manual' check (origem in ('manual', 'temperatura')),
+  criado_por uuid references usuarios(id) on delete set null,
+  criado_por_nome text not null,
+  criado_por_cargo text not null check (criado_por_cargo in ('administrador', 'gerente', 'sistema')),
+  criado_em timestamptz not null default now(),
+  responsavel_id uuid references usuarios(id) on delete set null,
+  responsavel_nome text,
+  inicio_em timestamptz,
+  resolvido_por uuid references usuarios(id) on delete set null,
+  resolvido_por_nome text,
+  solucao text,
+  resolvido_em timestamptz,
+  constraint manutencao_transicao_valida check (
+    (status = 'ocorrencia' and responsavel_id is null and inicio_em is null
+      and solucao is null and resolvido_em is null)
+    or (status = 'em_andamento' and responsavel_nome is not null and inicio_em is not null
+      and solucao is null and resolvido_em is null)
+    or (status = 'resolvido' and responsavel_nome is not null and inicio_em is not null
+      and length(btrim(solucao)) > 0 and resolvido_em is not null)
+  )
+);
+
+create index idx_manutencao_ocorrencias_status_data
+  on manutencao_ocorrencias (status, criado_em desc);
+create index idx_manutencao_ocorrencias_alvo
+  on manutencao_ocorrencias (tipo_alvo, alvo_id, criado_em desc);
+
+alter table manutencao_codigo_contadores enable row level security;
+alter table manutencao_ocorrencias enable row level security;
+revoke all on table manutencao_codigo_contadores from anon, authenticated;
+revoke all on table manutencao_ocorrencias from anon, authenticated;
+revoke all on sequence manutencao_ocorrencias_id_seq from anon, authenticated;
+
+create or replace function public.proximo_codigo_manutencao(prefixo text)
+returns text
+language plpgsql
+set search_path = public
+as $$
+declare
+  numero bigint;
+begin
+  if prefixo !~ '^[A-Z0-9-]{1,80}$' then
+    raise exception 'Prefixo de ocorrência inválido.';
+  end if;
+
+  insert into public.manutencao_codigo_contadores (prefixo, ultimo_numero)
+  values (prefixo, 1)
+  on conflict (prefixo) do update
+    set ultimo_numero = public.manutencao_codigo_contadores.ultimo_numero + 1
+  returning ultimo_numero into numero;
+
+  return prefixo || case when numero < 100 then lpad(numero::text, 2, '0') else numero::text end;
+end;
+$$;
+
+create or replace function public.registrar_risco_temperatura_rack()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  local_nome text;
+  local_andar text;
+  local_chave bigint;
+  ocorrencia_id bigint;
+  nivel text;
+  prioridade_atual text;
+begin
+  if new.temperatura is null or new.temperatura < 31 or not new.ativo then
+    return new;
+  end if;
+
+  nivel := case when new.temperatura > 35 then 'emergencia' else 'risco' end;
+  prioridade_atual := case when new.temperatura > 35 then 'alta' else 'media' end;
+
+  if tg_op = 'UPDATE' and old.ativo and old.temperatura >= 31 then
+    update public.manutencao_ocorrencias
+    set classificacao = nivel,
+        prioridade = prioridade_atual,
+        descricao = format('Temperatura do rack em %s °C.', new.temperatura)
+    where tipo_alvo = 'rack' and alvo_id = new.id::text
+      and origem = 'temperatura' and motivo_codigo = 'TEMP'
+      and status <> 'resolvido'
+    returning id into ocorrencia_id;
+    return new;
+  end if;
+
+  select id into ocorrencia_id
+  from public.manutencao_ocorrencias
+  where tipo_alvo = 'rack' and alvo_id = new.id::text
+    and origem = 'temperatura' and motivo_codigo = 'TEMP'
+    and status <> 'resolvido'
+  order by id desc
+  limit 1
+  for update;
+
+  if ocorrencia_id is not null then
+    update public.manutencao_ocorrencias
+    set classificacao = nivel,
+        prioridade = prioridade_atual,
+        descricao = format('Temperatura do rack em %s °C.', new.temperatura)
+    where id = ocorrencia_id;
+    return new;
+  end if;
+
+  select l.id, l.nome, l.andar
+  into local_chave, local_nome, local_andar
+  from public.locais l
+  where l.id = new.local_id and l.ativo = true;
+
+  insert into public.manutencao_ocorrencias (
+    codigo, tipo_alvo, alvo_id, alvo_nome, local_id, local_nome, andar,
+    motivo_codigo, motivo, descricao, prioridade, classificacao, origem,
+    criado_por_nome, criado_por_cargo
+  )
+  values (
+    public.proximo_codigo_manutencao('RACK-TEMP'),
+    'rack', new.id::text, new.nome, local_chave,
+    coalesce(local_nome, 'Não Atribuído'), local_andar,
+    'TEMP', 'Temperatura elevada',
+    format('Temperatura do rack em %s °C.', new.temperatura),
+    prioridade_atual, nivel, 'temperatura', 'Sistema', 'sistema'
+  );
+  return new;
+end;
+$$;
+
+create trigger trg_risco_temperatura_rack
+after insert or update of temperatura, ativo on racks
+for each row
+when (new.ativo and new.temperatura >= 31)
+execute function public.registrar_risco_temperatura_rack();
 
 -- Histórico administrativo; snapshots são mantidos apenas no backend.
 create table historico_acoes (

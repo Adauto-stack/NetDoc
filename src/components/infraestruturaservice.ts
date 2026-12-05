@@ -1,7 +1,7 @@
 export interface LocalRegistro {
   id: string;
   nome: string;
-  bloco: string;
+  andar: "Andar 1" | "Andar 2";
   descricao: string | null;
   ativo?: boolean;
 }
@@ -13,7 +13,7 @@ export interface RackRegistro {
   tamanhoU: number;
   temperatura: number | string | null;
   localNome?: string | null;
-  localBloco?: string | null;
+  localAndar?: string | null;
   ativo?: boolean;
 }
 
@@ -95,7 +95,7 @@ export interface TesteCertificacaoRegistro {
   tecnico: string;
   resultado: "PASS" | "FAIL";
   local: string;
-  bloco: string;
+  andar: string;
 }
 
 async function requisicao<T>(path: string, init?: RequestInit): Promise<T> {
@@ -151,7 +151,7 @@ export function buscarRack(id: string) {
   return requisicao<RackRegistro>(`/racks/${encodeURIComponent(id)}`);
 }
 
-export function salvarRack(dados: Omit<RackRegistro, "id" | "localNome" | "localBloco">, id?: string) {
+export function salvarRack(dados: Omit<RackRegistro, "id" | "localNome" | "localAndar">, id?: string) {
   return requisicao<RackRegistro>(id ? `/racks/${encodeURIComponent(id)}` : "/racks", {
     method: id ? "PUT" : "POST",
     body: JSON.stringify(dados),
@@ -248,7 +248,7 @@ export function listarTestesCertificacao() {
 }
 
 export function salvarTesteCertificacao(
-  dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">,
+  dados: Omit<TesteCertificacaoRegistro, "local" | "andar">,
   id?: string,
 ) {
   return requisicao<TesteCertificacaoRegistro>(

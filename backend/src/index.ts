@@ -14,6 +14,7 @@ import testesRouter from './routes/testes';
 import relatoriosRouter from './routes/relatorios';
 import dispositivosRouter from './routes/dispositivos';
 import historicoRouter from './routes/historico';
+import manutencaoRouter from './routes/manutencao';
 import { exigirUsuario } from './auth';
 
 const app = express();
@@ -37,6 +38,7 @@ app.use('/api/testes', testesRouter);
 app.use('/api/relatorios', relatoriosRouter);
 app.use('/api/dispositivos', dispositivosRouter);
 app.use('/api/historico', historicoRouter);
+app.use('/api/manutencao', manutencaoRouter);
 app.use('/api/busca', buscaRouter);
 
 const PORT = process.env.PORT ?? 3000;

@@ -96,7 +96,7 @@ function EditarRack() {
                     <SelectTrigger id="local"><SelectValue placeholder="Selecione um local" /></SelectTrigger>
                     <SelectContent>
                       {locais.filter((local) => local.ativo !== false).map((local) => (
-                        <SelectItem key={local.id} value={local.id}>{local.nome} ({local.bloco})</SelectItem>
+                        <SelectItem key={local.id} value={local.id}>{local.nome} ({local.andar})</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

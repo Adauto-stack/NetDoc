@@ -46,9 +46,9 @@ router.get("/", async (req, res) => {
   if (!grupo || grupo === "locais") {
     tarefas.push(pool.query(
       `SELECT id::text, 'Local' AS tipo, nome AS titulo,
-        'Bloco ' || bloco || COALESCE(' · ' || descricao, '') AS subtitulo, '/topologia' AS href
+        andar || COALESCE(' · ' || descricao, '') AS subtitulo, '/topologia' AS href
        FROM locais WHERE ativo = true
-         AND (nome ILIKE $1 OR bloco ILIKE $1 OR COALESCE(descricao, '') ILIKE $1)
+         AND (nome ILIKE $1 OR andar ILIKE $1 OR COALESCE(descricao, '') ILIKE $1)
        ORDER BY nome LIMIT 8`,
       [parametro],
     ));

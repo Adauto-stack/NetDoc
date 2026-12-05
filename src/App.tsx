@@ -34,6 +34,7 @@ import { AuthProvider } from "./components/authprovider";
 import { useAuth } from "./components/useauth";
 
 const Topologia = lazy(() => import("./pages/topologia"));
+const Manutencao = lazy(() => import("./pages/Manutencao"));
 function App() {
   return (
     <TemaProvider>
@@ -111,6 +112,14 @@ function Aplicacao() {
                   <Route
                     path="/dispositivos"
                     element={<><Layout Titulo="Dispositivos da Rede" descricao="Inventário de equipamentos finais e dispositivos de rede" /><div className="p-5"><Dispositivos /></div></>}
+                  />
+                  <Route
+                    path="/manutencao"
+                    element={
+                      <Suspense fallback={<p className="p-5 text-sm text-muted-foreground">Carregando manutenção...</p>}>
+                        <Manutencao />
+                      </Suspense>
+                    }
                   />
                   <Route
                     path="/topologia"

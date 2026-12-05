@@ -14,6 +14,7 @@ import {
   History,
   LogOut,
   Users,
+  Wrench,
 } from "lucide-react";
 import SidebarLink, { type ItemDeMenu } from "./sidebarlink";
 import { ROTULOS_CARGO, type Usuario } from "./authcontext";
@@ -26,6 +27,7 @@ const menuPrincipal: ItemDeMenu[] = [
   { name: "Switches", icon: Router, path: "/switches" },
   { name: "Racks", icon: StretchHorizontal, path: "/racks" },
   { name: "Dispositivos", icon: Laptop, path: "/dispositivos" },
+  { name: "Manutenção", icon: Wrench, path: "/manutencao" },
   { name: "Testes de Certificação", icon: BookCheck, path: "/testes-de-certificacao" },
   { name: "Etiquetas", icon: Tags, path: "/etiquetas" },
   { name: "Relatórios", icon: FileChartColumnIncreasing, path: "/relatorios" }

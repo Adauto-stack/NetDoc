@@ -106,7 +106,7 @@ function Infraestrutura() {
             <thead>
               <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                 <th className="py-3 pr-4 font-medium">Nome</th>
-                <th className="py-3 pr-4 font-medium">Bloco</th>
+                <th className="py-3 pr-4 font-medium">Andar</th>
                 <th className="py-3 pr-4 font-medium">Descrição</th>
                 {podeEditar && <th className="py-3 font-medium" aria-label="Ações" />}
               </tr>
@@ -115,7 +115,7 @@ function Infraestrutura() {
               {locais.map((local) => (
                 <tr key={local.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="py-3 pr-4 font-medium">{local.nome}</td>
-                  <td className="py-3 pr-4">{local.bloco}</td>
+                  <td className="py-3 pr-4">{local.andar}</td>
                   <td className="py-3 pr-4 text-muted-foreground">{local.descricao || "—"}</td>
                   {podeEditar && <td className="py-3">
                     <AcoesDaLinha

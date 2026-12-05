@@ -30,7 +30,7 @@ export type TipoRelatorio = keyof typeof RELATORIOS;
 interface Local {
   id: string;
   nome: string;
-  bloco: string;
+  andar: string;
   descricao: string | null;
 }
 
@@ -39,7 +39,7 @@ interface Rack {
   nome: string;
   localId: string | null;
   local: string;
-  bloco: string;
+  andar: string;
   tamanhoU: number;
   temperatura: string | null;
 }
@@ -51,7 +51,7 @@ interface Switch {
   rackId: string;
   rack: string;
   local: string;
-  bloco: string;
+  andar: string;
   ip: string;
   uplink: string;
   portasTotal: number;
@@ -64,7 +64,7 @@ interface PatchPanel {
   rackId: string;
   rack: string;
   local: string;
-  bloco: string;
+  andar: string;
   portasTotal: number;
   categoria: string;
 }
@@ -74,7 +74,7 @@ interface Ponto {
   nome: string;
   localId: string | null;
   local: string;
-  bloco: string;
+  andar: string;
   patchPanelId: string;
   patchPanel: string;
   rackPatchPanel: string;
@@ -97,7 +97,7 @@ interface Teste {
   tecnico: string;
   resultado: "PASS" | "FAIL";
   local: string;
-  bloco: string;
+  andar: string;
   categoria: string;
 }
 
@@ -119,37 +119,37 @@ export interface ArquivoRelatorio {
 export async function carregarDadosRelatorios(): Promise<DadosRelatorio> {
   const [locais, racks, switches, patchPanels, pontos, testes] = await Promise.all([
     pool.query<Local>(
-      "SELECT id::text, nome, bloco, descricao FROM locais WHERE ativo = true ORDER BY bloco, nome",
+      "SELECT id::text, nome, andar, descricao FROM locais WHERE ativo = true ORDER BY andar, nome",
     ),
     pool.query<Rack>(
       `SELECT r.id::text, r.nome,
         CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
-        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.andar, '—') AS andar,
         r.tamanho_u AS "tamanhoU", r.temperatura::text
        FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
-       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome`,
+       ORDER BY l.andar NULLS LAST, l.nome NULLS LAST, r.nome`,
     ),
     pool.query<Switch>(
       `SELECT s.id::text, s.nome, s.modelo, s.rack_id::text AS "rackId", r.nome AS rack,
-        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.andar, '—') AS andar,
         host(s.ip) AS ip, s.uplink,
         s.portas_total AS "portasTotal", s.status
        FROM switches s JOIN racks r ON r.id = s.rack_id
        LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
-       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome, s.nome`,
+       ORDER BY l.andar NULLS LAST, l.nome NULLS LAST, r.nome, s.nome`,
     ),
     pool.query<PatchPanel>(
       `SELECT p.id::text, p.nome, p.rack_id::text AS "rackId", r.nome AS rack,
-        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.andar, '—') AS andar,
         p.portas_total AS "portasTotal", p.categoria
        FROM patch_panels p JOIN racks r ON r.id = p.rack_id
        LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
-       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome, p.nome`,
+       ORDER BY l.andar NULLS LAST, l.nome NULLS LAST, r.nome, p.nome`,
     ),
     pool.query<Ponto>(
       `SELECT p.id::text, p.nome,
         CASE WHEN l.ativo THEN p.local_id::text END AS "localId",
-        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.andar, '—') AS andar,
         p.patch_panel_id::text AS "patchPanelId", pp.nome AS "patchPanel",
         rpp.nome AS "rackPatchPanel", p.porta_pp AS "portaPP",
         p.switch_id::text AS "switchId", s.nome AS switch, rs.nome AS "rackSwitch",
@@ -160,13 +160,13 @@ export async function carregarDadosRelatorios(): Promise<DadosRelatorio> {
        JOIN racks rpp ON rpp.id = pp.rack_id
        JOIN switches s ON s.id = p.switch_id
        JOIN racks rs ON rs.id = s.rack_id
-       ORDER BY l.bloco, l.nome, p.nome`,
+       ORDER BY l.andar, l.nome, p.nome`,
     ),
     pool.query<Teste>(
       `SELECT t.laudo AS id, p.nome AS "pontoId", t.norma, t.next_db::text AS next,
         t.atenuacao_db::text AS atenuacao, t.data_teste::text AS data, t.tecnico,
         t.resultado, COALESCE(l.nome, 'Não Atribuído') AS local,
-        COALESCE(l.bloco, '—') AS bloco, p.categoria
+        COALESCE(l.andar, '—') AS andar, p.categoria
        FROM testes_certificacao t
        JOIN pontos_rede p ON p.id = t.ponto_id
        LEFT JOIN locais l ON l.id = p.local_id AND l.ativo = true
@@ -244,7 +244,7 @@ async function inventarioXlsx(data: DadosRelatorio): Promise<Buffer> {
   const latest = ultimoTestePorPonto(data.testes);
   const geral = workbook.addWorksheet("Inventário geral");
   geral.addRow([
-    "Código do ponto", "Nome ou identificação", "Local", "Bloco", "Rack associado",
+    "Código do ponto", "Nome ou identificação", "Local", "Andar", "Rack associado",
     "Patch Panel", "Porta do Patch Panel", "Switch associado", "Porta do Switch",
     "Categoria do cabo", "Status do ponto", "Resultado da certificação",
     "Data da última certificação", "Observações",
@@ -255,7 +255,7 @@ async function inventarioXlsx(data: DadosRelatorio): Promise<Buffer> {
       point.nome,
       point.nome,
       point.local,
-      point.bloco,
+      point.andar,
       point.rackPatchPanel === point.rackSwitch
         ? point.rackPatchPanel
         : `Patch panel: ${point.rackPatchPanel}; switch: ${point.rackSwitch}`,
@@ -293,17 +293,17 @@ async function inventarioXlsx(data: DadosRelatorio): Promise<Buffer> {
   fitColumns(resumo);
 
   const distribuicao = workbook.addWorksheet("Distribuição por local");
-  distribuicao.addRow(["Local", "Bloco", "Quantidade de pontos"]);
-  const grupos = new Map<string, { local: string; bloco: string; total: number }>();
+  distribuicao.addRow(["Local", "Andar", "Quantidade de pontos"]);
+  const grupos = new Map<string, { local: string; andar: string; total: number }>();
   for (const point of data.pontos) {
-    const key = `${point.localId}:${point.bloco}`;
-    const group = grupos.get(key) ?? { local: point.local, bloco: point.bloco, total: 0 };
+    const key = `${point.localId}:${point.andar}`;
+    const group = grupos.get(key) ?? { local: point.local, andar: point.andar, total: 0 };
     group.total += 1;
     grupos.set(key, group);
   }
   [...grupos.values()]
-    .sort((a, b) => a.bloco.localeCompare(b.bloco) || a.local.localeCompare(b.local))
-    .forEach((group) => distribuicao.addRow([group.local, group.bloco, group.total]));
+    .sort((a, b) => a.andar.localeCompare(b.andar) || a.local.localeCompare(b.local))
+    .forEach((group) => distribuicao.addRow([group.local, group.andar, group.total]));
   workbookHeader(distribuicao, 3);
   fitColumns(distribuicao);
 
@@ -410,7 +410,7 @@ function laudosPdf(data: DadosRelatorio, responsavel: string) {
     for (const test of data.testes) {
       if (doc.y > doc.page.height - doc.page.margins.bottom - 135) doc.addPage();
       doc.font("Helvetica-Bold").fontSize(10).fillColor("#10213d").text(test.id);
-      item(doc, "Ponto / local / bloco", `${test.pontoId} · ${test.local} · ${test.bloco}`);
+      item(doc, "Ponto / local / andar", `${test.pontoId} · ${test.local} · ${test.andar}`);
       item(doc, "Data / norma / categoria", `${dataFormatada(test.data)} · ${test.norma} · ${test.categoria}`);
       item(doc, "NEXT / atenuação", `${test.next} dB / ${test.atenuacao} dB`);
       item(doc, "Técnico / resultado", `${test.tecnico} / ${test.resultado}`);
@@ -449,7 +449,7 @@ function switchMapPdf(data: DadosRelatorio, responsavel: string) {
       tituloSecao(doc, `2. Mapeamento · ${device.nome}`);
       item(doc, "Fabricante", "Não informado");
       item(doc, "Modelo", device.modelo);
-      item(doc, "Local / bloco / rack", `${device.local} / ${device.bloco} / ${device.rack}`);
+      item(doc, "Local / andar / rack", `${device.local} / ${device.andar} / ${device.rack}`);
       item(doc, "IP / uplink / status", `${device.ip} / ${device.uplink} / ${device.status}`);
       item(doc, "Portas totais", device.portasTotal);
       doc.moveDown(0.5);
@@ -504,7 +504,7 @@ function switchMapPdf(data: DadosRelatorio, responsavel: string) {
     tituloSecao(doc, "3. Resumo por local");
     const byLocal = new Map<string, Switch[]>();
     for (const device of data.switches) {
-      const key = `${device.local} · Bloco ${device.bloco}`;
+      const key = `${device.local} · ${device.andar}`;
       const rows = byLocal.get(key) ?? [];
       rows.push(device);
       byLocal.set(key, rows);
@@ -556,7 +556,7 @@ function separarEquipamentos(doc: PDFKit.PDFDocument, local: Local, rack: Rack, 
   const larguraNo = (largura - 18) / 2;
   const yEscola = 88;
   const alturaEscola = alturaNo(doc, "E.E.E.P. Rita Aguiar Barbosa", 190);
-  const alturaLocal = alturaNo(doc, `${local.nome} · Bloco ${local.bloco}`, localLargura);
+  const alturaLocal = alturaNo(doc, `${local.nome} · ${local.andar}`, localLargura);
   const alturaRack = alturaNo(doc, `Rack ${rack.nome} · ${rack.tamanhoU} U`, rackLargura);
   const inicio = yEscola + alturaEscola + 28 + alturaLocal + 28 + alturaRack + 38;
   const limite = doc.page.height - doc.page.margins.bottom - 34;
@@ -591,7 +591,7 @@ function diagramaLocal(doc: PDFKit.PDFDocument, local: Local, rack?: Rack, equip
   const yEscola = 88;
   const alturaEscola = desenharNo(doc, "E.E.E.P. Rita Aguiar Barbosa", centro - escolaLargura / 2, yEscola, escolaLargura, "#10213d", "#ffffff");
   const yLocal = yEscola + alturaEscola + 28;
-  const alturaLocal = desenharNo(doc, `${local.nome} · Bloco ${local.bloco}`, centro - localLargura / 2, yLocal, localLargura, "#dbeafe");
+  const alturaLocal = desenharNo(doc, `${local.nome} · ${local.andar}`, centro - localLargura / 2, yLocal, localLargura, "#dbeafe");
   desenharLigacao(doc, centro, yEscola + alturaEscola, centro, yLocal);
 
   if (!rack) {
@@ -662,7 +662,7 @@ function memorialPdf(data: DadosRelatorio, responsavel: string) {
       const racks = data.racks.filter((rack) => rack.localId === local.id);
       const points = data.pontos.filter((point) => point.localId === local.id);
       doc.moveDown(0.2);
-      item(doc, `${local.nome} · Bloco ${local.bloco}`, `${racks.length} rack(s), ${points.length} ponto(s); ${rotulo(local.descricao)}`);
+      item(doc, `${local.nome} · ${local.andar}`, `${racks.length} rack(s), ${points.length} ponto(s); ${rotulo(local.descricao)}`);
     }
 
     tituloSecao(doc, "4. Organização do cabeamento");
@@ -670,7 +670,7 @@ function memorialPdf(data: DadosRelatorio, responsavel: string) {
     item(doc, "Categorias cadastradas", categories.length ? categories.join(", ") : "Não informado");
     paragrafo(doc, "Pontos e portas de patch panel/switch são relacionados conforme os registros do banco. A ausência de associação cadastrada não comprova estado físico da instalação.");
     for (const point of data.pontos) {
-      paragrafo(doc, `${point.nome}: ${point.local} (Bloco ${point.bloco}) · ${point.patchPanel}, porta ${point.portaPP} → ${point.switch}, porta ${point.portaSW}.`);
+      paragrafo(doc, `${point.nome}: ${point.local} (${point.andar}) · ${point.patchPanel}, porta ${point.portaPP} → ${point.switch}, porta ${point.portaSW}.`);
     }
 
     tituloSecao(doc, "5. Normas e referências técnicas");

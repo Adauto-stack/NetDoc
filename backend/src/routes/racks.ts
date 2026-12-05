@@ -43,9 +43,9 @@ router.get("/", async (_req, res) => {
       `SELECT r.id::text, r.nome,
         CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
         r.tamanho_u AS "tamanhoU",
-        r.temperatura, r.ativo, l.nome AS "localNome", l.bloco AS "localBloco"
+        r.temperatura, r.ativo, l.nome AS "localNome", l.andar AS "localAndar"
        FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
-       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome`,
+       ORDER BY l.andar NULLS LAST, l.nome NULLS LAST, r.nome`,
     );
     return res.json({ data: result.rows });
   } catch (error) {

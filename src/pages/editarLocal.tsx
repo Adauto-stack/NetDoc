@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { buscarLocal, salvarLocal, type LocalRegistro } from "../components/infraestruturaservice";
 import { useEquipamentos } from "../components/equipamentoscontexto";
 
@@ -14,7 +15,7 @@ function EditarLocal() {
   const { recarregar } = useEquipamentos();
   const [local, setLocal] = useState<LocalRegistro | null>(null);
   const [nome, setNome] = useState("");
-  const [bloco, setBloco] = useState("");
+  const [andar, setAndar] = useState<"Andar 1" | "Andar 2" | "">("");
   const [descricao, setDescricao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -26,7 +27,7 @@ function EditarLocal() {
       .then((registro) => {
         setLocal(registro);
         setNome(registro.nome);
-        setBloco(registro.bloco);
+        setAndar(registro.andar);
         setDescricao(registro.descricao ?? "");
       })
       .catch((error: unknown) => setErro(error instanceof Error ? error.message : "Não foi possível carregar o local."))
@@ -36,9 +37,13 @@ function EditarLocal() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!id) return;
+    if (andar !== "Andar 1" && andar !== "Andar 2") {
+      setErro("Selecione Andar 1 ou Andar 2.");
+      return;
+    }
     setSalvando(true);
     try {
-      await salvarLocal({ nome, bloco, descricao }, id);
+      await salvarLocal({ nome, andar, descricao }, id);
       await recarregar();
       navigate("/configuracoes", { state: { aba: "infraestrutura" } });
     } catch (error) {
@@ -69,8 +74,14 @@ function EditarLocal() {
                   <Input id="nome" value={nome} onChange={(event) => setNome(event.target.value)} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="bloco">Bloco</Label>
-                  <Input id="bloco" value={bloco} onChange={(event) => setBloco(event.target.value)} required />
+                  <Label htmlFor="andar">Andar</Label>
+                  <Select value={andar} onValueChange={(valor) => setAndar(valor ?? "")}>
+                    <SelectTrigger id="andar" className="w-full"><SelectValue placeholder="Selecione o andar" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Andar 1">Andar 1</SelectItem>
+                      <SelectItem value="Andar 2">Andar 2</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="descricao">Descrição (opcional)</Label>

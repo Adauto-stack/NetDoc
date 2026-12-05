@@ -10,7 +10,7 @@ export interface TesteAdmin {
   tecnico: string;
   resultado: Resultado;
   local?: string;
-  bloco?: string;
+  andar?: string;
 }
 
 export const testesAdmin: TesteAdmin[] = [];

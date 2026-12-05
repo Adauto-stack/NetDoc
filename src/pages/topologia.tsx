@@ -245,7 +245,7 @@ function Topologia() {
         position: { x: 300, y: localY },
         data: {
           titulo: local.nome,
-          subtitulo: `${local.bloco} · ${racksDoLocal.length} rack(s) · ${totalEquipamentos} equipamento(s)`,
+          subtitulo: `${local.andar} · ${racksDoLocal.length} rack(s) · ${totalEquipamentos} equipamento(s)`,
           tipo: "local",
           expansivel: true,
           expandido,
@@ -584,7 +584,7 @@ function Topologia() {
       return {
         titulo: local.nome,
         linhas: [
-          ["Bloco", local.bloco],
+          ["Andar", local.andar],
           ["Descrição", valorOuNaoInformado(local.descricao)],
           ["Rack associado", racks.map((rack) => rack.nome).join(", ") || "Não informado"],
           ["Equipamentos", String(switches.length + patchPanels.length + dispositivos.length)],
@@ -603,7 +603,7 @@ function Topologia() {
       return {
         titulo: rack.nome,
         linhas: [
-          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
+          ["Local", local ? `${local.nome} · ${local.andar}` : "Não Atribuído"],
           ["Tamanho", `${rack.tamanhoU}U`],
           ["Temperatura", rack.temperatura == null ? "Não informado" : `${rack.temperatura} °C`],
           ["Equipamentos", equipamentos.join(", ") || "Não informado"],
@@ -628,7 +628,7 @@ function Topologia() {
           ["Tipo", tipo === "switch" ? "Switch" : "Patch panel"],
           ["Fabricante", "Não informado"],
           ["Modelo", sw?.modelo ?? "Não informado"],
-          ["Local de instalação", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
+          ["Local de instalação", local ? `${local.nome} · ${local.andar}` : "Não Atribuído"],
           ["Rack", rack?.nome ?? "Não informado"],
           ["Endereço IP", sw?.ip ?? "Não aplicável"],
           ["Status", sw?.status ?? "Não informado"],
@@ -653,7 +653,7 @@ function Topologia() {
         linhas: [
           ["Tipo", dispositivo.tipo],
           ["Categoria", dispositivo.categoria === "rede" ? "Dispositivo de rede" : "Equipamento final"],
-          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
+          ["Local", local ? `${local.nome} · ${local.andar}` : "Não Atribuído"],
           ["Ponto de rede", dispositivo.pontoNome ?? "Não associado"],
           ["Switch e porta", dispositivo.switchNome && dispositivo.portaSW != null
             ? `${dispositivo.switchNome} · porta ${dispositivo.portaSW}`
@@ -673,7 +673,7 @@ function Topologia() {
       titulo: ponto.nome,
       linhas: [
         ["Tipo", "Ponto de rede"],
-        ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
+        ["Local", local ? `${local.nome} · ${local.andar}` : "Não Atribuído"],
         ["Categoria", ponto.categoria],
         ["Status", ponto.status],
         ["Patch panel", patch ? `${patch.nome} · porta ${ponto.portaPP}` : "Não informado"],
@@ -816,7 +816,7 @@ function Topologia() {
           <div className="rounded-lg border border-dashed px-4 py-3 text-xs text-muted-foreground">
             <h2 className="mb-1 font-medium text-foreground">Conexões documentadas</h2>
             Dispositivos sem ponto associado aparecem vinculados apenas ao local cadastrado, sem uma ligação física presumida.
-            Administradores da Rede e Técnicos da Rede podem reorganizar visualmente os blocos sem alterar os cadastros oficiais.
+            Administradores da Rede e Técnicos da Rede podem reorganizar visualmente os elementos sem alterar os cadastros oficiais.
           </div>
         )}
       </div>

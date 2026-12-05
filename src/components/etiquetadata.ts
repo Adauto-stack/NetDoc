@@ -8,9 +8,9 @@ export interface Etiqueta {
 
 // Dados fictícios - trocar pela chamada de API quando o backend estiver pronto
 export const etiquetas: Etiqueta[] = [
-  { ponto: "PT-001", local: "Sala 01 - Bloco A", patchPanelPorta: "PP-A1-01", switchPorta: "SW-A1-01", categoria: "Cat6" },
-  { ponto: "PT-002", local: "Sala 02 - Bloco A", patchPanelPorta: "PP-A1-02", switchPorta: "SW-A1-02", categoria: "Cat6" },
-  { ponto: "PT-003", local: "Sala 03 - Bloco A", patchPanelPorta: "PP-A1-03", switchPorta: "SW-A1-03", categoria: "Cat5e" },
+  { ponto: "PT-001", local: "Sala 01 - Andar 1", patchPanelPorta: "PP-A1-01", switchPorta: "SW-A1-01", categoria: "Cat6" },
+  { ponto: "PT-002", local: "Sala 02 - Andar 1", patchPanelPorta: "PP-A1-02", switchPorta: "SW-A1-02", categoria: "Cat6" },
+  { ponto: "PT-003", local: "Sala 03 - Andar 1", patchPanelPorta: "PP-A1-03", switchPorta: "SW-A1-03", categoria: "Cat5e" },
   { ponto: "PT-004", local: "Laboratório de Informática", patchPanelPorta: "PP-A2-04", switchPorta: "SW-A2-12", categoria: "Cat6A" },
   { ponto: "PT-005", local: "Laboratório de Informática", patchPanelPorta: "PP-A2-05", switchPorta: "SW-A2-13", categoria: "Cat6A" },
   { ponto: "PT-006", local: "Biblioteca", patchPanelPorta: "PP-B1-07", switchPorta: "SW-B1-07", categoria: "Cat6" },

@@ -19,23 +19,23 @@ import { useInventario } from "./useinventario";
 import EstadoVazio from "./estadovazio";
 
 function ChartOcupacaoPortas() {
-  const { ocupacaoPorBloco } = useInventario();
+  const { ocupacaoPorAndar } = useInventario();
 
   return (
     <Card className="p-6">
       <CardHeader className="p-0 mb-4">
-        <CardTitle>Ocupação de portas por bloco</CardTitle>
+        <CardTitle>Ocupação de portas por andar</CardTitle>
         <CardDescription>Portas dos patch panels com ponto documentado x sem associação registrada</CardDescription>
       </CardHeader>
 
       <CardContent className="p-0 h-72">
-        {ocupacaoPorBloco.length === 0 ? (
+        {ocupacaoPorAndar.length === 0 ? (
           <EstadoVazio mensagem="Nenhum patch panel cadastrado." aba="equipamentos" />
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={ocupacaoPorBloco} barGap={4}>
+            <BarChart data={ocupacaoPorAndar} barGap={4}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="bloco" tickLine={false} axisLine={false} />
+              <XAxis dataKey="andar" tickLine={false} axisLine={false} />
               <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip contentStyle={{
                   borderRadius: 8,

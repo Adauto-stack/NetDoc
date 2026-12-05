@@ -86,7 +86,7 @@ function AdicionarRacks() {
                   <SelectContent>
                     {locais.filter((local) => local.ativo !== false).map((local) => (
                       <SelectItem key={local.id} value={local.id}>
-                        {local.nome} ({local.bloco})
+                        {local.nome} ({local.andar})
                       </SelectItem>
                     ))}
                   </SelectContent>

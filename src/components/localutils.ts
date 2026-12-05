@@ -1,8 +1,8 @@
 import type { LocalRegistro } from "./infraestruturaservice";
 
-// Texto que aparece nas opções do campo de local (ex: "Sala Técnica (Bloco A)")
-export function rotuloDoLocal(local: Pick<LocalRegistro, "nome" | "bloco">) {
-  return `${local.nome} (${local.bloco})`;
+// Texto que aparece nas opções do campo de local (ex: "Sala Técnica (Andar 1)")
+export function rotuloDoLocal(local: Pick<LocalRegistro, "nome" | "andar">) {
+  return `${local.nome} (${local.andar})`;
 }
 
 // Procura um local cadastrado a partir do texto digitado ou selecionado.

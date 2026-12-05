@@ -4,7 +4,7 @@ import RackGrid from "../components/rackgrid";
 function Racks() {
   return (
     <div>
-      <Layout Titulo="Racks" descricao="Infraestrutura física por bloco" />
+      <Layout Titulo="Racks" descricao="Infraestrutura física por andar" />
       <RackGrid />
     </div>
   );

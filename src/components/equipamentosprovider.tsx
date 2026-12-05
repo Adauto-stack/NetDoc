@@ -212,7 +212,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   }
 
   async function salvarTeste(
-    dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">,
+    dados: Omit<TesteCertificacaoRegistro, "local" | "andar">,
     id?: string,
   ): Promise<Resultado> {
     try {

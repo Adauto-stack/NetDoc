@@ -223,7 +223,7 @@ function Dispositivos() {
                   onChange={(event) => setFormulario((atual) => ({ ...atual, localId: event.target.value, pontoId: "" }))}
                 >
                   <option value="">Selecione um local</option>
-                  {locaisAtivos.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.bloco}</option>)}
+                  {locaisAtivos.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.andar}</option>)}
                 </select>
               </label>
 

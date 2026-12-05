@@ -37,7 +37,7 @@ function validar(body: unknown): DadosTeste | null {
 const campos = `t.laudo AS id, p.nome AS "pontoId", t.norma, t.next_db::float8 AS next,
   t.atenuacao_db::float8 AS atenuacao, t.data_teste::text AS data, t.tecnico,
   t.resultado, COALESCE(l.nome, 'Não Atribuído') AS local,
-  COALESCE(l.bloco, '—') AS bloco`;
+  COALESCE(l.andar, '—') AS andar`;
 
 async function buscarTeste(id: string) {
   const result = await pool.query(

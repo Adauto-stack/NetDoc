@@ -85,7 +85,7 @@ export function DetalhePontoSelecionado({
           <div className="border-b py-2">
             <dt className="text-xs text-muted-foreground">Local</dt>
             <dd className="mt-1 flex items-center gap-1 text-sm font-medium">
-              <MapPin size={14} /> {local?.nome ?? "Não Atribuído"}{local?.bloco ? ` · ${local.bloco}` : ""}
+              <MapPin size={14} /> {local?.nome ?? "Não Atribuído"}{local?.andar ? ` · ${local.andar}` : ""}
             </dd>
           </div>
           <div className="border-b py-2">
@@ -159,7 +159,7 @@ export function DetalheEquipamentoSelecionado({
         <dl className="grid gap-x-6 sm:grid-cols-2">
           <div className="border-b py-2">
             <dt className="text-xs text-muted-foreground">Local</dt>
-            <dd className="mt-1 text-sm font-medium">{local?.nome ?? "Não Atribuído"}{local?.bloco ? ` · ${local.bloco}` : ""}</dd>
+            <dd className="mt-1 text-sm font-medium">{local?.nome ?? "Não Atribuído"}{local?.andar ? ` · ${local.andar}` : ""}</dd>
           </div>
           <div className="border-b py-2">
             <dt className="text-xs text-muted-foreground">Rack</dt>

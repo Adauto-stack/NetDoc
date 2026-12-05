@@ -12,7 +12,7 @@ interface DefinicaoEntidade {
 }
 
 const entidades: Record<string, DefinicaoEntidade> = {
-  local: { tabela: "locais", chave: "id", colunas: ["id", "nome", "bloco", "descricao", "criado_em", "ativo"] },
+  local: { tabela: "locais", chave: "id", colunas: ["id", "nome", "andar", "descricao", "criado_em", "ativo"] },
   rack: { tabela: "racks", chave: "id", colunas: ["id", "nome", "local_id", "tamanho_u", "temperatura", "criado_em", "ativo"] },
   switch: { tabela: "switches", chave: "id", colunas: ["id", "nome", "modelo", "rack_id", "ip", "uplink", "portas_total", "rack_posicao_u", "altura_u", "status", "criado_em", "ativo"] },
   patch_panel: { tabela: "patch_panels", chave: "id", colunas: ["id", "nome", "rack_id", "portas_total", "rack_posicao_u", "altura_u", "categoria", "criado_em", "ativo"] },
@@ -140,8 +140,8 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
       }
       const originalLocal = before.local as Record<string, unknown>;
       await client.query(
-        `UPDATE public.locais SET nome = $1, bloco = $2, descricao = $3, criado_em = $4, ativo = $5 WHERE id = $6`,
-        [originalLocal.nome, originalLocal.bloco, originalLocal.descricao, originalLocal.criado_em, true, key],
+        `UPDATE public.locais SET nome = $1, andar = $2, descricao = $3, criado_em = $4, ativo = $5 WHERE id = $6`,
+        [originalLocal.nome, originalLocal.andar, originalLocal.descricao, originalLocal.criado_em, true, key],
       );
       for (const [table, records] of Object.entries({
         racks: before.racks,

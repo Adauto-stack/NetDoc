@@ -90,8 +90,8 @@ export interface EtiquetaView {
   categoria: string;
 }
 
-export interface OcupacaoDeBloco {
-  bloco: string;
+export interface OcupacaoDeAndar {
+  andar: string;
   usadas: number;
   livres: number;
 }
@@ -119,7 +119,7 @@ export interface VisoesDoInventario {
   racks: RackView[];
   laudos: LinhaDeLaudo[];
   etiquetas: EtiquetaView[];
-  ocupacaoPorBloco: OcupacaoDeBloco[];
+  ocupacaoPorAndar: OcupacaoDeAndar[];
   categoriasDeCabo: CategoriaDeCabo[];
   resumo: ResumoDoDashboard;
 }
@@ -136,9 +136,9 @@ function contarPortasAte(mapa: Map<number, unknown>, total: number) {
   return quantidade;
 }
 
-function blocoDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistro[]) {
+function andarDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistro[]) {
   const rack = racks.find((item) => item.id === rackId);
-  return locais.find((local) => local.id === rack?.localId)?.bloco ?? "Sem bloco";
+  return locais.find((local) => local.id === rack?.localId)?.andar ?? "Sem andar";
 }
 
 function localDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistro[]) {
@@ -241,17 +241,17 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     }));
 
   // ---- gráficos do dashboard
-  const porBloco = new Map<string, { usadas: number; total: number }>();
+  const porAndar = new Map<string, { usadas: number; total: number }>();
   for (const pp of patchPanelsView) {
-    const bloco = blocoDoRack(pp.rack, racksCadastros, locais);
-    const atual = porBloco.get(bloco) ?? { usadas: 0, total: 0 };
+    const andar = andarDoRack(pp.rack, racksCadastros, locais);
+    const atual = porAndar.get(andar) ?? { usadas: 0, total: 0 };
     atual.usadas += pp.portasUsadas;
     atual.total += pp.portasTotal;
-    porBloco.set(bloco, atual);
+    porAndar.set(andar, atual);
   }
-  const ocupacaoPorBloco: OcupacaoDeBloco[] = [...porBloco.entries()]
+  const ocupacaoPorAndar: OcupacaoDeAndar[] = [...porAndar.entries()]
     .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
-    .map(([bloco, v]) => ({ bloco, usadas: v.usadas, livres: v.total - v.usadas }));
+    .map(([andar, v]) => ({ andar, usadas: v.usadas, livres: v.total - v.usadas }));
 
   const categoriasDeCabo: CategoriaDeCabo[] = CATEGORIAS.map((categoria) => ({
     categoria,
@@ -284,7 +284,7 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     racks,
     laudos,
     etiquetas,
-    ocupacaoPorBloco,
+    ocupacaoPorAndar,
     categoriasDeCabo,
     resumo,
   };

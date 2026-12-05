@@ -26,7 +26,7 @@ export interface EquipamentosContexto {
   // No ponto, o código (id) é informado pelo técnico e não muda depois de criado.
   salvarPonto: (dados: PontoAdmin, modo: ModoDeSalvar) => Promise<Resultado>;
   excluirPonto: (id: string) => Promise<Resultado>;
-  salvarTeste: (dados: Omit<TesteCertificacaoRegistro, "local" | "bloco">, id?: string) => Promise<Resultado>;
+  salvarTeste: (dados: Omit<TesteCertificacaoRegistro, "local" | "andar">, id?: string) => Promise<Resultado>;
   excluirTeste: (id: string) => Promise<Resultado>;
 }
 

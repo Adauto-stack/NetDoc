@@ -48,7 +48,7 @@ function responderErro(res: Response, error: unknown, operacao: string) {
 
 const CAMPOS = `d.id::text, d.identificacao, d.categoria, d.tipo,
   CASE WHEN l.ativo THEN d.local_id::text END AS "localId",
-  l.nome AS "localNome", l.bloco AS "localBloco",
+  l.nome AS "localNome", l.andar AS "localAndar",
   d.ponto_rede_id::text AS "pontoId", p.nome AS "pontoNome",
   s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status, d.ativo`;
 

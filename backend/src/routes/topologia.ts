@@ -8,7 +8,7 @@ const router = Router();
 router.get("/", async (_req, res) => {
   try {
     const [locais, racks, switches, patchPanels, pontos, dispositivos] = await Promise.all([
-      pool.query("SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE ativo = true ORDER BY bloco, nome"),
+      pool.query("SELECT id::text, nome, andar, descricao, ativo FROM locais WHERE ativo = true ORDER BY andar, nome"),
       pool.query(
         `SELECT r.id::text, r.nome,
           CASE WHEN l.ativo THEN r.local_id::text END AS "localId",

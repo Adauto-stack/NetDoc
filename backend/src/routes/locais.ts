@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import type { PoolClient } from "pg";
 import { executarComHistorico } from "../historico";
 import pool from "../db";
 
@@ -12,10 +13,26 @@ function responderErro(res: Response, error: unknown, operacao: string) {
   console.error(`Erro ao ${operacao} local:`, error);
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code;
-    if (code === "23505") return res.status(409).json({ mensagem: "Já existe um local com esse nome neste bloco." });
+    if (code === "23505") return res.status(409).json({ mensagem: "Já existe um local com esse nome neste andar." });
     if (code === "23503") return res.status(409).json({ mensagem: "O local possui registros relacionados e não pode ser excluído." });
   }
   return res.status(500).json({ mensagem: `Não foi possível ${operacao} o local.` });
+}
+
+async function localComMesmoNome(client: PoolClient, nome: string, andar: string, idExcluir?: string) {
+  await client.query(
+    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+    [`local:${nome}:${andar}`],
+  );
+  const result = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM public.locais
+       WHERE nome = $1 AND andar = $2
+         AND ($3::bigint IS NULL OR id <> $3::bigint)
+     ) AS existe`,
+    [nome, andar, idExcluir ?? null],
+  );
+  return result.rows[0]?.existe === true;
 }
 
 router.get("/teste", async (_req, res) => {
@@ -30,7 +47,7 @@ router.get("/teste", async (_req, res) => {
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE ativo = true ORDER BY bloco, nome",
+      "SELECT id::text, nome, andar, descricao, ativo FROM locais WHERE ativo = true ORDER BY andar, nome",
     );
     return res.json({ data: result.rows });
   } catch (error) {
@@ -43,7 +60,7 @@ router.get("/:id", async (req, res) => {
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE id = $1 AND ativo = true",
+      "SELECT id::text, nome, andar, descricao, ativo FROM locais WHERE id = $1 AND ativo = true",
       [id],
     );
     if (result.rowCount === 0) return res.status(404).json({ mensagem: "Local não encontrado." });
@@ -54,28 +71,30 @@ router.get("/:id", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const { nome, bloco, descricao } = req.body ?? {};
-  if (typeof nome !== "string" || !nome.trim() || typeof bloco !== "string" || !bloco.trim()) {
-    return res.status(400).json({ mensagem: "Informe o nome e o bloco do local." });
+  const { nome, andar, descricao } = req.body ?? {};
+  if (typeof nome !== "string" || !nome.trim() || !["Andar 1", "Andar 2"].includes(andar)) {
+    return res.status(400).json({ mensagem: "Informe o nome e selecione Andar 1 ou Andar 2." });
   }
   try {
     const data = await executarComHistorico(req, async (client, registrar) => {
+      if (await localComMesmoNome(client, nome.trim(), andar)) return null;
       const result = await client.query(
-        `INSERT INTO locais (nome, bloco, descricao) VALUES ($1, $2, $3)
-         RETURNING id::text, nome, bloco, descricao, ativo`,
-        [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null],
+        `INSERT INTO locais (nome, andar, descricao) VALUES ($1, $2, $3)
+         RETURNING id::text, nome, andar, descricao, ativo`,
+        [nome.trim(), andar, typeof descricao === "string" && descricao.trim() ? descricao.trim() : null],
       );
       const snapshot = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1", [result.rows[0].id]);
       await registrar({
         entidade: "local",
         entidadeId: result.rows[0].id,
         acao: "criar",
-        descricao: `Criou o local ${result.rows[0].nome} (${result.rows[0].bloco}).`,
+        descricao: `Criou o local ${result.rows[0].nome} (${result.rows[0].andar}).`,
         antes: null,
         depois: snapshot.rows[0].snapshot,
       });
       return result.rows[0];
     });
+    if (!data) return res.status(409).json({ mensagem: "Já existe um local com esse nome neste andar." });
     return res.status(201).json({ data });
   } catch (error) {
     return responderErro(res, error, "cadastrar");
@@ -85,18 +104,19 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
-  const { nome, bloco, descricao } = req.body ?? {};
-  if (typeof nome !== "string" || !nome.trim() || typeof bloco !== "string" || !bloco.trim()) {
-    return res.status(400).json({ mensagem: "Informe o nome e o bloco do local." });
+  const { nome, andar, descricao } = req.body ?? {};
+  if (typeof nome !== "string" || !nome.trim() || !["Andar 1", "Andar 2"].includes(andar)) {
+    return res.status(400).json({ mensagem: "Informe o nome e selecione Andar 1 ou Andar 2." });
   }
   try {
-    const data = await executarComHistorico(req, async (client, registrar) => {
+    const resultado = await executarComHistorico(req, async (client, registrar) => {
+      if (await localComMesmoNome(client, nome.trim(), andar, id)) return { tipo: "duplicado" as const };
       const anterior = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1 FOR UPDATE", [id]);
-      if (!anterior.rowCount) return null;
+      if (!anterior.rowCount) return { tipo: "ausente" as const };
       const result = await client.query(
-        `UPDATE locais SET nome = $1, bloco = $2, descricao = $3 WHERE id = $4
-         RETURNING id::text, nome, bloco, descricao, ativo`,
-        [nome.trim(), bloco.trim(), typeof descricao === "string" && descricao.trim() ? descricao.trim() : null, id],
+        `UPDATE locais SET nome = $1, andar = $2, descricao = $3 WHERE id = $4
+         RETURNING id::text, nome, andar, descricao, ativo`,
+        [nome.trim(), andar, typeof descricao === "string" && descricao.trim() ? descricao.trim() : null, id],
       );
       const atual = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1", [id]);
       await registrar({
@@ -107,10 +127,11 @@ router.put("/:id", async (req, res) => {
         antes: anterior.rows[0].snapshot,
         depois: atual.rows[0].snapshot,
       });
-      return result.rows[0];
+      return { tipo: "salvo" as const, data: result.rows[0] };
     });
-    if (!data) return res.status(404).json({ mensagem: "Local não encontrado." });
-    return res.json({ data });
+    if (resultado.tipo === "duplicado") return res.status(409).json({ mensagem: "Já existe um local com esse nome neste andar." });
+    if (resultado.tipo === "ausente") return res.status(404).json({ mensagem: "Local não encontrado." });
+    return res.json({ data: resultado.data });
   } catch (error) {
     return responderErro(res, error, "atualizar");
   }

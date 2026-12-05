@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { salvarLocal } from "../components/infraestruturaservice";
 import { useEquipamentos } from "../components/equipamentoscontexto";
 
@@ -13,16 +14,20 @@ function AdicionarLocal() {
   const { recarregar } = useEquipamentos();
 
   const [nome, setNome] = useState("");
-  const [bloco, setBloco] = useState("");
+  const [andar, setAndar] = useState<"Andar 1" | "Andar 2" | "">("");
   const [descricao, setDescricao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (andar !== "Andar 1" && andar !== "Andar 2") {
+      setErro("Selecione Andar 1 ou Andar 2.");
+      return;
+    }
     setSalvando(true);
     try {
-      await salvarLocal({ nome, bloco, descricao });
+      await salvarLocal({ nome, andar, descricao });
       await recarregar();
       navigate("/configuracoes", { state: { aba: "infraestrutura" } });
     } catch (error) {
@@ -53,14 +58,14 @@ function AdicionarLocal() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="bloco">Bloco</Label>
-                <Input
-                  id="bloco"
-                  placeholder="Ex: Bloco A"
-                  value={bloco}
-                  onChange={(e) => setBloco(e.target.value)}
-                  required
-                />
+                <Label htmlFor="andar">Andar</Label>
+                <Select value={andar} onValueChange={(valor) => setAndar(valor ?? "")}>
+                  <SelectTrigger id="andar" className="w-full"><SelectValue placeholder="Selecione o andar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Andar 1">Andar 1</SelectItem>
+                    <SelectItem value="Andar 2">Andar 2</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
