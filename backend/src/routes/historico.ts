@@ -20,6 +20,7 @@ const entidades: Record<string, DefinicaoEntidade> = {
   dispositivo: { tabela: "dispositivos", chave: "id", colunas: ["id", "identificacao", "categoria", "tipo", "local_id", "ponto_rede_id", "status", "criado_em", "atualizado_em", "ativo"] },
   teste: { tabela: "testes_certificacao", chave: "id", colunas: ["id", "laudo", "ponto_id", "norma", "next_db", "atenuacao_db", "data_teste", "tecnico", "resultado", "criado_em"] },
   topologia: { tabela: "topologia_layout", chave: "id", colunas: ["id", "posicoes", "atualizado_por", "atualizado_em"] },
+  etiqueta_modelo: { tabela: "etiqueta_modelos", chave: "id", colunas: ["id", "nome", "largura_mm", "altura_mm", "criado_por", "criado_em", "atualizado_por", "atualizado_em"] },
 };
 
 function identificadorSql(valor: string) {

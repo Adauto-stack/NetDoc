@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import EtiquetaCard from "./etiquetacard";
 import { useInventario } from "./useinventario";
 import EstadoVazio from "./estadovazio";
@@ -5,11 +6,20 @@ import EstadoVazio from "./estadovazio";
 interface EtiquetaGridProps {
   modoSelecao: "unica" | "multiplas" | null;
   selecionadas: Set<string>;
+  larguraMm: number;
+  alturaMm: number;
   aoAlternarSelecao: (id: string) => void;
   aoSelecionarTodas: (ids: string[]) => void;
 }
 
-function EtiquetaGrid({ modoSelecao, selecionadas, aoAlternarSelecao, aoSelecionarTodas }: EtiquetaGridProps) {
+function EtiquetaGrid({
+  modoSelecao,
+  selecionadas,
+  larguraMm,
+  alturaMm,
+  aoAlternarSelecao,
+  aoSelecionarTodas,
+}: EtiquetaGridProps) {
   const { etiquetas } = useInventario();
 
   if (etiquetas.length === 0) {
@@ -17,7 +27,14 @@ function EtiquetaGrid({ modoSelecao, selecionadas, aoAlternarSelecao, aoSelecion
   }
 
   return (
-    <div className="print-area grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-print-mode={modoSelecao ? "selected" : "all"}>
+    <div
+      className="print-area grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+      data-print-mode={modoSelecao ? "selected" : "all"}
+      style={{
+        "--etiqueta-largura": `${larguraMm}mm`,
+        "--etiqueta-altura": `${alturaMm}mm`,
+      } as CSSProperties}
+    >
       {modoSelecao === "multiplas" && (
         <div className="no-print flex items-center justify-between rounded-lg border bg-card px-3 py-2 text-sm md:col-span-2 xl:col-span-3">
           <span>{selecionadas.size} de {etiquetas.length} etiqueta(s) selecionada(s)</span>

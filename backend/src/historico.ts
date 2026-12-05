@@ -10,7 +10,8 @@ export type EntidadeHistorico =
   | "ponto_rede"
   | "dispositivo"
   | "teste"
-  | "topologia";
+  | "topologia"
+  | "etiqueta_modelo";
 
 export type AcaoHistorico = "criar" | "editar" | "excluir" | "desativar" | "layout";
 

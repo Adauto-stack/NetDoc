@@ -184,7 +184,7 @@
     left: 0 !important;
     display: grid !important;
     width: 100% !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(auto-fill, var(--etiqueta-largura)) !important;
     gap: 5mm !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -201,8 +201,11 @@
 
   .print-area .print-label {
     display: flex !important;
+    width: var(--etiqueta-largura) !important;
+    height: var(--etiqueta-altura) !important;
     min-width: 0 !important;
-    min-height: 30mm !important;
+    min-height: 0 !important;
+    max-width: none !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 3mm !important;
@@ -211,6 +214,7 @@
     border-radius: 2mm !important;
     background: #fff !important;
     color: #000 !important;
+    overflow: hidden !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     box-shadow: none !important;

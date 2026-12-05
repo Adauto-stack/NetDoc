@@ -364,7 +364,7 @@ begin
 
   insert into public.manutencao_codigo_contadores (prefixo, ultimo_numero)
   values (prefixo, 1)
-  on conflict (prefixo) do update
+  on conflict on constraint manutencao_codigo_contadores_pkey do update
     set ultimo_numero = public.manutencao_codigo_contadores.ultimo_numero + 1
   returning ultimo_numero into numero;
 
@@ -455,7 +455,7 @@ create table historico_acoes (
   id              bigint generated always as identity primary key,
   entidade        text not null check (entidade in (
     'local', 'rack', 'switch', 'patch_panel', 'ponto_rede',
-    'dispositivo', 'teste', 'topologia'
+    'dispositivo', 'teste', 'topologia', 'etiqueta_modelo'
   )),
   entidade_id     text not null,
   acao            text not null check (acao in ('criar', 'editar', 'excluir', 'desativar', 'layout')),
@@ -561,11 +561,28 @@ create table topologia_layout (
   atualizado_em   timestamptz not null default now()
 );
 
+create table etiqueta_modelos (
+  id              bigint generated always as identity primary key,
+  nome            text not null check (char_length(btrim(nome)) between 2 and 80),
+  largura_mm      integer not null check (largura_mm between 75 and 194),
+  altura_mm       integer not null check (altura_mm between 30 and 281),
+  criado_por      uuid references usuarios(id) on delete set null,
+  criado_em       timestamptz not null default now(),
+  atualizado_por  uuid references usuarios(id) on delete set null,
+  atualizado_em   timestamptz not null default now()
+);
+
+create unique index idx_etiqueta_modelos_nome_ci
+  on etiqueta_modelos (lower(nome));
+
 alter table dispositivos enable row level security;
 alter table topologia_layout enable row level security;
+alter table etiqueta_modelos enable row level security;
 revoke all on table dispositivos from anon, authenticated;
 revoke all on table topologia_layout from anon, authenticated;
+revoke all on table etiqueta_modelos from anon, authenticated;
 revoke all on sequence dispositivos_id_seq from anon, authenticated;
+revoke all on sequence etiqueta_modelos_id_seq from anon, authenticated;
 
 create or replace function public.sincronizar_componentes_do_rack()
 returns trigger

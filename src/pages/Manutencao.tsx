@@ -106,7 +106,8 @@ function rotuloPrioridade(prioridade: PrioridadeOcorrencia) {
   return PRIORIDADES.find((item) => item.value === prioridade)?.label ?? prioridade;
 }
 
-function rotuloClassificacao(classificacao: ClassificacaoOcorrencia) {
+function rotuloClassificacao(classificacao: ClassificacaoOcorrencia, status: OcorrenciaManutencao["status"]) {
+  if (classificacao === "emergencia" && status === "resolvido") return "Emergência resolvida";
   return CLASSIFICACOES.find((item) => item.value === classificacao)?.label ?? classificacao;
 }
 
@@ -284,7 +285,7 @@ function Manutencao() {
     return (
       <div className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
         <p><span className="text-muted-foreground">Tipo:</span> {rotuloTipo(ocorrencia.tipoAlvo)}</p>
-        <p><span className="text-muted-foreground">Classificação:</span> {rotuloClassificacao(ocorrencia.classificacao)}</p>
+        <p><span className="text-muted-foreground">Classificação:</span> {rotuloClassificacao(ocorrencia.classificacao, ocorrencia.status)}</p>
         <p><span className="text-muted-foreground">Motivo:</span> {ocorrencia.outroMotivo ?? ocorrencia.motivo}</p>
         <p><span className="text-muted-foreground">Prioridade:</span> {rotuloPrioridade(ocorrencia.prioridade)}</p>
         <p><span className="text-muted-foreground">Local:</span> {ocorrencia.localNome}{ocorrencia.andar ? ` · ${ocorrencia.andar}` : ""}</p>
@@ -324,7 +325,7 @@ function Manutencao() {
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <span className={`rounded-full border px-2.5 py-1 font-medium ${corClassificacao(ocorrencia.classificacao)}`}>
-                {rotuloClassificacao(ocorrencia.classificacao)}
+                {rotuloClassificacao(ocorrencia.classificacao, ocorrencia.status)}
               </span>
               <span className="rounded-full border px-2.5 py-1 font-medium">
                 Prioridade {rotuloPrioridade(ocorrencia.prioridade).toLowerCase()}

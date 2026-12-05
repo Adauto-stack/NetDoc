@@ -143,7 +143,7 @@ BEGIN
 
   INSERT INTO public.manutencao_codigo_contadores (prefixo, ultimo_numero)
   VALUES (prefixo, 1)
-  ON CONFLICT (prefixo) DO UPDATE
+  ON CONFLICT ON CONSTRAINT manutencao_codigo_contadores_pkey DO UPDATE
     SET ultimo_numero = public.manutencao_codigo_contadores.ultimo_numero + 1
   RETURNING ultimo_numero INTO numero;
 
