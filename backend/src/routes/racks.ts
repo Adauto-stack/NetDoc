@@ -40,9 +40,12 @@ function validarDados(body: unknown) {
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
-      `SELECT r.id::text, r.nome, r.local_id::text AS "localId", r.tamanho_u AS "tamanhoU",
+      `SELECT r.id::text, r.nome,
+        CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+        r.tamanho_u AS "tamanhoU",
         r.temperatura, r.ativo, l.nome AS "localNome", l.bloco AS "localBloco"
-       FROM racks r JOIN locais l ON l.id = r.local_id ORDER BY l.bloco, l.nome, r.nome`,
+       FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome`,
     );
     return res.json({ data: result.rows });
   } catch (error) {
@@ -55,8 +58,11 @@ router.get("/:id", async (req, res) => {
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
     const result = await pool.query(
-      `SELECT id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura, ativo
-       FROM racks WHERE id = $1`,
+      `SELECT r.id::text, r.nome,
+        CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+        r.tamanho_u AS "tamanhoU", r.temperatura, r.ativo
+       FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+       WHERE r.id = $1`,
       [id],
     );
     if (result.rowCount === 0) return res.status(404).json({ mensagem: "Rack não encontrado." });

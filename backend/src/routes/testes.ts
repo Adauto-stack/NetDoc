@@ -36,14 +36,15 @@ function validar(body: unknown): DadosTeste | null {
 
 const campos = `t.laudo AS id, p.nome AS "pontoId", t.norma, t.next_db::float8 AS next,
   t.atenuacao_db::float8 AS atenuacao, t.data_teste::text AS data, t.tecnico,
-  t.resultado, l.nome AS local, l.bloco`;
+  t.resultado, COALESCE(l.nome, 'Não Atribuído') AS local,
+  COALESCE(l.bloco, '—') AS bloco`;
 
 async function buscarTeste(id: string) {
   const result = await pool.query(
     `SELECT ${campos}
      FROM testes_certificacao t
      JOIN pontos_rede p ON p.id = t.ponto_id
-     JOIN locais l ON l.id = p.local_id
+     LEFT JOIN locais l ON l.id = p.local_id
      WHERE t.laudo = $1`,
     [id],
   );
@@ -61,7 +62,7 @@ router.get("/", async (_req, res) => {
       `SELECT ${campos}
        FROM testes_certificacao t
        JOIN pontos_rede p ON p.id = t.ponto_id
-       JOIN locais l ON l.id = p.local_id
+       LEFT JOIN locais l ON l.id = p.local_id
        ORDER BY t.data_teste DESC, t.laudo`,
     );
     return res.json({ data: result.rows });

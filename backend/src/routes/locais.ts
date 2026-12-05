@@ -30,7 +30,7 @@ router.get("/teste", async (_req, res) => {
 router.get("/", async (_req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao, ativo FROM locais ORDER BY bloco, nome",
+      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE ativo = true ORDER BY bloco, nome",
     );
     return res.json({ data: result.rows });
   } catch (error) {
@@ -43,7 +43,7 @@ router.get("/:id", async (req, res) => {
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
     const result = await pool.query(
-      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE id = $1",
+      "SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE id = $1 AND ativo = true",
       [id],
     );
     if (result.rowCount === 0) return res.status(404).json({ mensagem: "Local não encontrado." });
@@ -120,41 +120,86 @@ router.delete("/:id", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ mensagem: "O id deve ser um inteiro positivo." });
   try {
-    const desativado = await executarComHistorico(req, async (client, registrar) => {
+    const excluido = await executarComHistorico(req, async (client, registrar) => {
       const local = await client.query("SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1 FOR UPDATE", [id]);
       if (!local.rowCount) return false;
-      if (!local.rows[0].snapshot.ativo) return false;
       const [racks, switches, patchPanels, pontos, dispositivos] = await Promise.all([
         client.query("SELECT to_jsonb(r) AS snapshot FROM racks r WHERE local_id = $1", [id]),
         client.query("SELECT to_jsonb(s) AS snapshot FROM switches s JOIN racks r ON r.id = s.rack_id WHERE r.local_id = $1", [id]),
         client.query("SELECT to_jsonb(p) AS snapshot FROM patch_panels p JOIN racks r ON r.id = p.rack_id WHERE r.local_id = $1", [id]),
-        client.query("SELECT to_jsonb(p) AS snapshot FROM pontos_rede p WHERE local_id = $1", [id]),
-        client.query("SELECT to_jsonb(d) AS snapshot FROM dispositivos d WHERE local_id = $1", [id]),
+        client.query(
+          `SELECT to_jsonb(p) AS snapshot FROM pontos_rede p
+           WHERE p.local_id = $1 OR p.switch_id IN (
+             SELECT s.id FROM switches s JOIN racks r ON r.id = s.rack_id WHERE r.local_id = $1
+           )`,
+          [id],
+        ),
+        client.query(
+          `SELECT to_jsonb(d) AS snapshot FROM dispositivos d
+           WHERE d.local_id = $1 OR d.ponto_rede_id IN (
+             SELECT p.id FROM pontos_rede p
+             WHERE p.local_id = $1 OR p.switch_id IN (
+               SELECT s.id FROM switches s JOIN racks r ON r.id = s.rack_id WHERE r.local_id = $1
+             )
+           )`,
+          [id],
+        ),
       ]);
-      await client.query("UPDATE locais SET ativo = false WHERE id = $1", [id]);
-      const updated = await client.query(
-        "SELECT to_jsonb(l) AS snapshot FROM locais l WHERE id = $1",
-        [id],
-      );
       const snapshotArray = (result: typeof racks) => result.rows.map((row) => row.snapshot);
+      const antes = {
+        local: local.rows[0].snapshot,
+        racks: snapshotArray(racks),
+        switches: snapshotArray(switches),
+        patch_panels: snapshotArray(patchPanels),
+        pontos_rede: snapshotArray(pontos),
+        dispositivos: snapshotArray(dispositivos),
+      };
+      const rackIds = racks.rows.map((row) => row.snapshot.id);
+      const pointIds = pontos.rows.map((row) => row.snapshot.id);
+
+      await client.query(
+        "UPDATE racks SET local_id = NULL, ativo = false WHERE id = ANY($1::bigint[])",
+        [rackIds],
+      );
+      await client.query(
+        "UPDATE pontos_rede SET local_id = NULL, ativo = false WHERE id = ANY($1::bigint[])",
+        [pointIds],
+      );
+      await client.query(
+        `UPDATE dispositivos SET local_id = NULL, ativo = false
+         WHERE local_id = $1 OR ponto_rede_id = ANY($2::bigint[])`,
+        [id, pointIds],
+      );
+      await client.query("DELETE FROM locais WHERE id = $1", [id]);
+
+      const capturarDepois = async (tabela: string, ids: string[]) => {
+        if (ids.length === 0) return [];
+        const result = await client.query(
+          `SELECT to_jsonb(t) AS snapshot FROM public.${tabela} t
+           WHERE id = ANY($1::bigint[]) ORDER BY id`,
+          [ids],
+        );
+        return result.rows.map((row) => row.snapshot);
+      };
+      const depois = {
+        local: null,
+        racks: await capturarDepois("racks", rackIds),
+        switches: await capturarDepois("switches", switches.rows.map((row) => row.snapshot.id)),
+        patch_panels: await capturarDepois("patch_panels", patchPanels.rows.map((row) => row.snapshot.id)),
+        pontos_rede: await capturarDepois("pontos_rede", pointIds),
+        dispositivos: await capturarDepois("dispositivos", dispositivos.rows.map((row) => row.snapshot.id)),
+      };
       await registrar({
         entidade: "local",
         entidadeId: id,
-        acao: "desativar",
-        descricao: `Desativou o local ${local.rows[0].snapshot.nome} e os registros associados.`,
-        antes: {
-          local: local.rows[0].snapshot,
-          racks: snapshotArray(racks),
-          switches: snapshotArray(switches),
-          patch_panels: snapshotArray(patchPanels),
-          pontos_rede: snapshotArray(pontos),
-          dispositivos: snapshotArray(dispositivos),
-        },
-        depois: updated.rows[0].snapshot,
+        acao: "excluir",
+        descricao: `Excluiu o local ${local.rows[0].snapshot.nome}; os componentes associados foram mantidos inativos e sem local atribuído.`,
+        antes,
+        depois,
       });
       return true;
     });
-    if (!desativado) return res.status(404).json({ mensagem: "Local não encontrado ou já inativo." });
+    if (!excluido) return res.status(404).json({ mensagem: "Local não encontrado." });
     return res.status(204).end();
   } catch (error) {
     return responderErro(res, error, "excluir");

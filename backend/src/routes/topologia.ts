@@ -8,34 +8,51 @@ const router = Router();
 router.get("/", async (_req, res) => {
   try {
     const [locais, racks, switches, patchPanels, pontos, dispositivos] = await Promise.all([
-      pool.query("SELECT id::text, nome, bloco, descricao, ativo FROM locais ORDER BY bloco, nome"),
+      pool.query("SELECT id::text, nome, bloco, descricao, ativo FROM locais WHERE ativo = true ORDER BY bloco, nome"),
       pool.query(
-        `SELECT id::text, nome, local_id::text AS "localId", tamanho_u AS "tamanhoU", temperatura, ativo
-         FROM racks ORDER BY nome`,
+        `SELECT r.id::text, r.nome,
+          CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+          r.tamanho_u AS "tamanhoU", r.temperatura, r.ativo
+         FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+         ORDER BY r.nome`,
       ),
       pool.query(
         `SELECT s.id::text, s.nome, s.modelo, s.rack_id::text AS "rackId",
           s.rack_posicao_u AS "rackPosicaoU", s.altura_u AS "alturaU",
-          r.local_id::text AS "localId", host(s.ip) AS ip, s.uplink, s.status,
-          s.portas_total AS "portasTotal", s.ativo
-         FROM switches s JOIN racks r ON r.id = s.rack_id ORDER BY s.nome`,
+          CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+          host(s.ip) AS ip, s.uplink, s.status, s.portas_total AS "portasTotal", s.ativo
+         FROM switches s
+         JOIN racks r ON r.id = s.rack_id
+         LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+         ORDER BY s.nome`,
       ),
       pool.query(
         `SELECT p.id::text, p.nome, p.rack_id::text AS "rackId",
           p.rack_posicao_u AS "rackPosicaoU", p.altura_u AS "alturaU",
-          r.local_id::text AS "localId", p.portas_total AS "portasTotal", p.categoria, p.ativo
-         FROM patch_panels p JOIN racks r ON r.id = p.rack_id ORDER BY p.nome`,
+          CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+          p.portas_total AS "portasTotal", p.categoria, p.ativo
+         FROM patch_panels p
+         JOIN racks r ON r.id = p.rack_id
+         LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+         ORDER BY p.nome`,
       ),
       pool.query(
-        `SELECT id::text, nome, local_id::text AS "localId", patch_panel_id::text AS "patchPanelId",
-          porta_pp AS "portaPP", switch_id::text AS "switchId", porta_sw AS "portaSW", categoria, status, ativo
-         FROM pontos_rede ORDER BY nome`,
+        `SELECT p.id::text, p.nome,
+          CASE WHEN l.ativo THEN p.local_id::text END AS "localId",
+          p.patch_panel_id::text AS "patchPanelId", p.porta_pp AS "portaPP",
+          p.switch_id::text AS "switchId", p.porta_sw AS "portaSW",
+          p.categoria, p.status, p.ativo
+         FROM pontos_rede p
+         LEFT JOIN locais l ON l.id = p.local_id AND l.ativo = true
+         ORDER BY p.nome`,
       ),
       pool.query(
         `SELECT d.id::text, d.identificacao, d.categoria, d.tipo,
-          d.local_id::text AS "localId", d.ponto_rede_id::text AS "pontoId",
+          CASE WHEN l.ativo THEN d.local_id::text END AS "localId",
+          d.ponto_rede_id::text AS "pontoId",
           p.nome AS "pontoNome", s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status, d.ativo
          FROM dispositivos d
+         LEFT JOIN locais l ON l.id = d.local_id AND l.ativo = true
          LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
          LEFT JOIN switches s ON s.id = p.switch_id
          ORDER BY d.identificacao`,

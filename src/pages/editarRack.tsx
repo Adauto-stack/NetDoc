@@ -43,7 +43,7 @@ function EditarRack() {
         setRack(registro);
         setLocais(locaisAtuais);
         setNome(registro.nome);
-        setLocalId(registro.localId);
+        setLocalId(registro.localId ?? "");
         setTamanhoU(String(registro.tamanhoU));
         setTemperatura(registro.temperatura == null ? "" : String(registro.temperatura));
       })

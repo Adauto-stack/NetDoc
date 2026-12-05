@@ -29,7 +29,7 @@ create table locais (
 create table racks (
   id           bigint generated always as identity primary key,
   nome         text not null unique,
-  local_id     bigint not null references locais(id) on delete restrict,
+  local_id     bigint references locais(id) on delete set null,
   tamanho_u    integer not null
                check (tamanho_u in (4, 6, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48)),
   temperatura  numeric(4,1),
@@ -78,7 +78,7 @@ create table patch_panels (
 create table pontos_rede (
   id              bigint generated always as identity primary key,
   nome            text not null unique,
-  local_id        bigint not null references locais(id) on delete restrict,
+  local_id        bigint references locais(id) on delete set null,
   patch_panel_id  bigint not null references patch_panels(id) on delete restrict,
   porta_pp        integer not null check (porta_pp > 0),
   switch_id       bigint not null references switches(id) on delete restrict,
@@ -382,7 +382,7 @@ create table dispositivos (
   identificacao   text not null unique,
   categoria       text not null check (categoria in ('final', 'rede')),
   tipo            text not null,
-  local_id        bigint not null references locais(id) on delete restrict,
+  local_id        bigint references locais(id) on delete set null,
   ponto_rede_id   bigint references pontos_rede(id) on delete set null,
   status          text not null default 'Ativo'
                   check (status in ('Ativo', 'Inativo', 'Manutenção')),
@@ -412,39 +412,33 @@ revoke all on table dispositivos from anon, authenticated;
 revoke all on table topologia_layout from anon, authenticated;
 revoke all on sequence dispositivos_id_seq from anon, authenticated;
 
-create or replace function public.desativar_registros_do_local()
+create or replace function public.sincronizar_componentes_do_rack()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
+declare
+  atribuir boolean;
 begin
-  if old.ativo and not new.ativo then
-    update public.racks set ativo = false where local_id = new.id;
-    update public.switches s set ativo = false
-      from public.racks r where s.rack_id = r.id and r.local_id = new.id;
-    update public.patch_panels p set ativo = false
-      from public.racks r where p.rack_id = r.id and r.local_id = new.id;
-    update public.pontos_rede set ativo = false where local_id = new.id;
-    update public.dispositivos set ativo = false where local_id = new.id;
-  end if;
-  return new;
-end;
-$$;
+  select new.ativo and new.local_id is not null and l.ativo
+    into atribuir
+    from public.locais l
+    where l.id = new.local_id;
+  atribuir := coalesce(atribuir, false);
 
-create or replace function public.reativar_registros_do_rack()
-returns trigger
-language plpgsql
-set search_path = public
-as $$
-begin
-  if not old.ativo and new.ativo then
-    update public.switches set ativo = true where rack_id = new.id;
-    update public.patch_panels set ativo = true where rack_id = new.id;
-    update public.pontos_rede set ativo = true
-      where local_id = new.local_id and switch_id in (
-        select id from public.switches where rack_id = new.id and ativo
-      );
-  end if;
+  update public.switches set ativo = atribuir where rack_id = new.id;
+  update public.patch_panels set ativo = atribuir where rack_id = new.id;
+  update public.pontos_rede
+    set local_id = new.local_id, ativo = atribuir
+    where switch_id in (select id from public.switches where rack_id = new.id);
+  update public.dispositivos
+    set local_id = new.local_id, ativo = atribuir
+    where ponto_rede_id in (
+      select p.id
+      from public.pontos_rede p
+      join public.switches s on s.id = p.switch_id
+      where s.rack_id = new.id
+    );
   return new;
 end;
 $$;
@@ -481,13 +475,11 @@ begin
 end;
 $$;
 
-create trigger trg_desativar_registros_local
-after update of ativo on public.locais
-for each row execute function public.desativar_registros_do_local();
-create trigger trg_reativar_registros_rack
-after update on public.racks
-for each row when (not old.ativo and new.ativo)
-execute function public.reativar_registros_do_rack();
+create trigger trg_sincronizar_componentes_rack
+after update of local_id, ativo on public.racks
+for each row
+when (old.local_id is distinct from new.local_id or old.ativo is distinct from new.ativo)
+execute function public.sincronizar_componentes_do_rack();
 create trigger trg_sincronizar_ativo_rack_local
 before insert or update on public.racks
 for each row execute function public.sincronizar_ativo_por_local();

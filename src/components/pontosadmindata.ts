@@ -3,7 +3,7 @@ import type { Status } from "./statusbadge";
 export interface PontoAdmin {
   id: string; // código do ponto (ex: PT-001): identifica o ponto e é a referência usada pelos laudos
   dbId?: string;
-  localId: string;
+  localId: string | null;
   patchPanelId: string;
   portaPP: number;
   switchId: string;

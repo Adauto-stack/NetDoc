@@ -251,7 +251,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
               tipo="switch"
               opcoes={switches.filter((s) => s.ativo !== false).map((s) => ({
                 id: s.id,
-                rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não informado"}`,
+                rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não Atribuído"}`,
               }))}
               equipamentoId={switchId}
               aoMudarEquipamento={(novo) => {
@@ -278,7 +278,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                 tipo="patch"
                 opcoes={patchPanels.filter((p) => p.ativo !== false).map((p) => ({
                   id: p.id,
-                  rotulo: `${p.nome} · ${p.categoria} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === p.rackId)?.localId)?.nome ?? "Não informado"}`,
+                  rotulo: `${p.nome} · ${p.categoria} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === p.rackId)?.localId)?.nome ?? "Não Atribuído"}`,
                 }))}
                 equipamentoId={patchPanelId}
                 aoMudarEquipamento={(novo) => {

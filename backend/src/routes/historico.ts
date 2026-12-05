@@ -41,6 +41,26 @@ async function inserirSnapshot(
   );
 }
 
+async function verificarSnapshots(
+  client: PoolClient,
+  entidade: DefinicaoEntidade,
+  snapshots: unknown,
+) {
+  if (!Array.isArray(snapshots)) return false;
+  for (const snapshot of snapshots) {
+    if (typeof snapshot !== "object" || snapshot === null || !("id" in snapshot)) return false;
+    const result = await client.query(
+      `SELECT to_jsonb(t) = $2::jsonb AS igual
+       FROM public.${entidade.tabela} t
+       WHERE t.${identificadorSql(entidade.chave)} = $1
+       FOR UPDATE`,
+      [snapshot.id, JSON.stringify(snapshot)],
+    );
+    if (!result.rows[0]?.igual) return false;
+  }
+  return true;
+}
+
 router.get("/", exigirCargos("administrador", "gerente"), async (_req, res) => {
   try {
     const result = await pool.query(
@@ -136,6 +156,61 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
           await client.query(`UPDATE public.${table} SET ativo = $1 WHERE id = $2`, [record.ativo, record.id]);
         }
       }
+    } else if (history.acao === "excluir" && history.entidade === "local") {
+      const before = history.antes as Record<string, unknown> | null;
+      const after = history.depois as Record<string, unknown> | null;
+      const originalLocal = before?.local;
+      if (current || !before || !after || !originalLocal || after.local !== null) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ mensagem: "O local já existe ou os snapshots da exclusão estão incompletos." });
+      }
+
+      const colecoes: Array<["rack" | "switch" | "patch_panel" | "ponto_rede" | "dispositivo", string]> = [
+        ["rack", "racks"],
+        ["switch", "switches"],
+        ["patch_panel", "patch_panels"],
+        ["ponto_rede", "pontos_rede"],
+        ["dispositivo", "dispositivos"],
+      ];
+      for (const [tipo, chave] of colecoes) {
+        const definicao = entidades[tipo];
+        if (!definicao || !(await verificarSnapshots(client, definicao, after[chave]))) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({
+            mensagem: "Um ou mais componentes foram alterados desde a exclusão; não é seguro restaurar o local.",
+          });
+        }
+      }
+
+      const localEntity = entidades.local;
+      if (!localEntity) throw new Error("A definição do local está ausente no histórico.");
+      await inserirSnapshot(client, localEntity, originalLocal as Record<string, unknown>);
+      const restaurarVinculos = async (
+        tabela: string,
+        snapshots: unknown,
+        colunas: string[],
+      ) => {
+        if (!Array.isArray(snapshots)) return;
+        for (const item of snapshots) {
+          if (typeof item !== "object" || item === null) continue;
+          const record = item as Record<string, unknown>;
+          const assignments = colunas.map((column, index) =>
+            `${identificadorSql(column)} = $${index + 1}`,
+          ).join(", ");
+          await client.query(
+            `UPDATE public.${tabela} SET ${assignments} WHERE id = $${colunas.length + 1}`,
+            [...colunas.map((column) => record[column]), record.id],
+          );
+        }
+      };
+      await restaurarVinculos("racks", before.racks, ["local_id"]);
+      await restaurarVinculos("racks", before.racks, ["ativo"]);
+      await restaurarVinculos("switches", before.switches, ["ativo"]);
+      await restaurarVinculos("patch_panels", before.patch_panels, ["ativo"]);
+      await restaurarVinculos("pontos_rede", before.pontos_rede, ["local_id"]);
+      await restaurarVinculos("pontos_rede", before.pontos_rede, ["ativo"]);
+      await restaurarVinculos("dispositivos", before.dispositivos, ["local_id"]);
+      await restaurarVinculos("dispositivos", before.dispositivos, ["ativo"]);
     } else if (history.acao === "criar" || history.acao === "layout" && history.antes === null) {
       const after = history.depois as Record<string, unknown> | null;
       if (!current || !after || JSON.stringify(current) !== JSON.stringify(after)) {

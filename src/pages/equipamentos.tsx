@@ -81,7 +81,7 @@ function Equipamentos() {
                   </td>
                   <td className="py-3 pr-4">{sw.modelo}</td>
                   <td className="py-3 pr-4">{racks.find((rack) => rack.id === sw.rackId)?.nome ?? "Não informado"}</td>
-                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === sw.rackId)?.localId)?.nome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === sw.rackId)?.localId)?.nome ?? "Não Atribuído"}</td>
                   <td className="py-3 pr-4">{sw.ip}</td>
                   <td className="py-3 pr-4">{sw.uplink}</td>
                   <td className="py-3 pr-4">
@@ -149,7 +149,7 @@ function Equipamentos() {
                     </button>
                   </td>
                   <td className="py-3 pr-4">{racks.find((rack) => rack.id === pp.rackId)?.nome ?? "Não informado"}</td>
-                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === pp.rackId)?.localId)?.nome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === racks.find((rack) => rack.id === pp.rackId)?.localId)?.nome ?? "Não Atribuído"}</td>
                   <td className="py-3 pr-4">
                     {pontosPorPortaDoPatchPanel(pontos, pp.id).size} / {pp.portasTotal}
                   </td>

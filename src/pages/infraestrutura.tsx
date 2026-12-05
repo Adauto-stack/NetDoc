@@ -62,7 +62,7 @@ function Infraestrutura() {
   }, []);
 
   async function removerLocal(local: LocalRegistro) {
-    if (!window.confirm(`Desativar o local ${local.nome} e os registros associados? Você poderá desfazer essa ação pelo Histórico.`)) return;
+    if (!window.confirm(`Excluir o local ${local.nome}? Os racks, equipamentos e pontos associados serão mantidos inativos e sem local atribuído. Você poderá restaurar tudo pelo Histórico.`)) return;
     try {
       await excluirLocal(local.id);
       await carregar();
@@ -113,11 +113,8 @@ function Infraestrutura() {
             </thead>
             <tbody>
               {locais.map((local) => (
-                <tr key={local.id} className={`border-b last:border-0 hover:bg-muted/40 ${local.ativo === false ? "bg-muted/40 text-muted-foreground" : ""}`}>
-                  <td className="py-3 pr-4 font-medium">
-                    {local.nome}
-                    {local.ativo === false && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Inativo</span>}
-                  </td>
+                <tr key={local.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="py-3 pr-4 font-medium">{local.nome}</td>
                   <td className="py-3 pr-4">{local.bloco}</td>
                   <td className="py-3 pr-4 text-muted-foreground">{local.descricao || "—"}</td>
                   {podeEditar && <td className="py-3">
@@ -125,7 +122,6 @@ function Infraestrutura() {
                       nome={local.nome}
                       editarPara={`/configuracoes/editar-local/${local.id}`}
                       aoExcluir={() => void removerLocal(local)}
-                      excluirDesabilitado={local.ativo === false}
                     />
                   </td>}
                 </tr>
@@ -165,7 +161,7 @@ function Infraestrutura() {
                     {rack.nome}
                     {rack.ativo === false && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Inativo</span>}
                   </td>
-                  <td className="py-3 pr-4">{rack.localNome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{rack.localNome ?? "Não Atribuído"}</td>
                   <td className="py-3 pr-4">{rack.tamanhoU}U</td>
                   <td className="py-3 pr-4">{rack.temperatura == null ? "Não informado" : `${rack.temperatura} °C`}</td>
                   {podeEditar && <td className="py-3">

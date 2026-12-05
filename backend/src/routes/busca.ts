@@ -47,7 +47,8 @@ router.get("/", async (req, res) => {
     tarefas.push(pool.query(
       `SELECT id::text, 'Local' AS tipo, nome AS titulo,
         'Bloco ' || bloco || COALESCE(' · ' || descricao, '') AS subtitulo, '/topologia' AS href
-       FROM locais WHERE nome ILIKE $1 OR bloco ILIKE $1 OR COALESCE(descricao, '') ILIKE $1
+       FROM locais WHERE ativo = true
+         AND (nome ILIKE $1 OR bloco ILIKE $1 OR COALESCE(descricao, '') ILIKE $1)
        ORDER BY nome LIMIT 8`,
       [parametro],
     ));
@@ -55,8 +56,8 @@ router.get("/", async (req, res) => {
   if (!grupo || grupo === "racks") {
     tarefas.push(pool.query(
       `SELECT r.id::text, 'Rack' AS tipo, r.nome AS titulo,
-        'Local: ' || l.nome || ' · ' || r.tamanho_u || 'U' AS subtitulo, '/racks' AS href
-       FROM racks r JOIN locais l ON l.id = r.local_id
+        'Local: ' || COALESCE(l.nome, 'Não Atribuído') || ' · ' || r.tamanho_u || 'U' AS subtitulo, '/racks' AS href
+       FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
        WHERE r.nome ILIKE $1 OR l.nome ILIKE $1
        ORDER BY r.nome LIMIT 8`,
       [parametro],

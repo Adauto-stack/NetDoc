@@ -603,7 +603,7 @@ function Topologia() {
       return {
         titulo: rack.nome,
         linhas: [
-          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não informado"],
+          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
           ["Tamanho", `${rack.tamanhoU}U`],
           ["Temperatura", rack.temperatura == null ? "Não informado" : `${rack.temperatura} °C`],
           ["Equipamentos", equipamentos.join(", ") || "Não informado"],
@@ -628,7 +628,7 @@ function Topologia() {
           ["Tipo", tipo === "switch" ? "Switch" : "Patch panel"],
           ["Fabricante", "Não informado"],
           ["Modelo", sw?.modelo ?? "Não informado"],
-          ["Local de instalação", local ? `${local.nome} · ${local.bloco}` : "Não informado"],
+          ["Local de instalação", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
           ["Rack", rack?.nome ?? "Não informado"],
           ["Endereço IP", sw?.ip ?? "Não aplicável"],
           ["Status", sw?.status ?? "Não informado"],
@@ -653,7 +653,7 @@ function Topologia() {
         linhas: [
           ["Tipo", dispositivo.tipo],
           ["Categoria", dispositivo.categoria === "rede" ? "Dispositivo de rede" : "Equipamento final"],
-          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não informado"],
+          ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
           ["Ponto de rede", dispositivo.pontoNome ?? "Não associado"],
           ["Switch e porta", dispositivo.switchNome && dispositivo.portaSW != null
             ? `${dispositivo.switchNome} · porta ${dispositivo.portaSW}`
@@ -673,7 +673,7 @@ function Topologia() {
       titulo: ponto.nome,
       linhas: [
         ["Tipo", "Ponto de rede"],
-        ["Local", local ? `${local.nome} · ${local.bloco}` : "Não informado"],
+        ["Local", local ? `${local.nome} · ${local.bloco}` : "Não Atribuído"],
         ["Categoria", ponto.categoria],
         ["Status", ponto.status],
         ["Patch panel", patch ? `${patch.nome} · porta ${ponto.portaPP}` : "Não informado"],

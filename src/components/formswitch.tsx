@@ -125,14 +125,14 @@ function FormSwitch({ inicial, aoSalvar, aoCancelar }: FormSwitchProps) {
                 <SelectContent>
                   {racks.filter((rack) => rack.ativo !== false || rack.id === rackId).map((rack) => (
                     <SelectItem key={rack.id} value={rack.id}>
-                      {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Local não informado"}
+                      {rack.nome} · {locais.find((local) => local.id === rack.localId)?.nome ?? "Não Atribuído"}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {rackId && (
                 <p className="text-xs text-muted-foreground">
-                  Local: {locais.find((local) => local.id === racks.find((rack) => rack.id === rackId)?.localId)?.nome ?? "Não informado"} (definido pelo rack)
+                  Local: {locais.find((local) => local.id === racks.find((rack) => rack.id === rackId)?.localId)?.nome ?? "Não Atribuído"} (definido pelo rack)
                 </p>
               )}
               <MensagemErro texto={erros.rackId} />

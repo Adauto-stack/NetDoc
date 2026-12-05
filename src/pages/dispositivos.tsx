@@ -106,7 +106,7 @@ function Dispositivos() {
       identificacao: dispositivo.identificacao,
       categoria: dispositivo.categoria,
       tipo: dispositivo.tipo,
-      localId: dispositivo.localId,
+      localId: dispositivo.localId ?? "",
       pontoId: dispositivo.pontoId ?? "",
       status: dispositivo.status,
     });
@@ -325,7 +325,7 @@ function Dispositivos() {
                       </span>
                     </td>
                     <td className="py-3 pr-4">{dispositivo.tipo}</td>
-                    <td className="py-3 pr-4">{locais.find((local) => local.id === dispositivo.localId)?.nome ?? "Não informado"}</td>
+                    <td className="py-3 pr-4">{locais.find((local) => local.id === dispositivo.localId)?.nome ?? "Não Atribuído"}</td>
                     <td className="py-3 pr-4">{dispositivo.pontoNome ?? "Não associado"}</td>
                     <td className="py-3 pr-4">
                       {dispositivo.switchNome && dispositivo.portaSW != null

@@ -37,7 +37,7 @@ interface Local {
 interface Rack {
   id: string;
   nome: string;
-  localId: string;
+  localId: string | null;
   local: string;
   bloco: string;
   tamanhoU: number;
@@ -72,7 +72,7 @@ interface PatchPanel {
 interface Ponto {
   id: string;
   nome: string;
-  localId: string;
+  localId: string | null;
   local: string;
   bloco: string;
   patchPanelId: string;
@@ -119,37 +119,43 @@ export interface ArquivoRelatorio {
 export async function carregarDadosRelatorios(): Promise<DadosRelatorio> {
   const [locais, racks, switches, patchPanels, pontos, testes] = await Promise.all([
     pool.query<Local>(
-      "SELECT id::text, nome, bloco, descricao FROM locais ORDER BY bloco, nome",
+      "SELECT id::text, nome, bloco, descricao FROM locais WHERE ativo = true ORDER BY bloco, nome",
     ),
     pool.query<Rack>(
-      `SELECT r.id::text, r.nome, r.local_id::text AS "localId", l.nome AS local,
-        l.bloco, r.tamanho_u AS "tamanhoU", r.temperatura::text
-       FROM racks r JOIN locais l ON l.id = r.local_id
-       ORDER BY l.bloco, l.nome, r.nome`,
+      `SELECT r.id::text, r.nome,
+        CASE WHEN l.ativo THEN r.local_id::text END AS "localId",
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        r.tamanho_u AS "tamanhoU", r.temperatura::text
+       FROM racks r LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome`,
     ),
     pool.query<Switch>(
       `SELECT s.id::text, s.nome, s.modelo, s.rack_id::text AS "rackId", r.nome AS rack,
-        l.nome AS local, l.bloco, host(s.ip) AS ip, s.uplink,
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        host(s.ip) AS ip, s.uplink,
         s.portas_total AS "portasTotal", s.status
        FROM switches s JOIN racks r ON r.id = s.rack_id
-       JOIN locais l ON l.id = r.local_id
-       ORDER BY l.bloco, l.nome, r.nome, s.nome`,
+       LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome, s.nome`,
     ),
     pool.query<PatchPanel>(
       `SELECT p.id::text, p.nome, p.rack_id::text AS "rackId", r.nome AS rack,
-        l.nome AS local, l.bloco, p.portas_total AS "portasTotal", p.categoria
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        p.portas_total AS "portasTotal", p.categoria
        FROM patch_panels p JOIN racks r ON r.id = p.rack_id
-       JOIN locais l ON l.id = r.local_id
-       ORDER BY l.bloco, l.nome, r.nome, p.nome`,
+       LEFT JOIN locais l ON l.id = r.local_id AND l.ativo = true
+       ORDER BY l.bloco NULLS LAST, l.nome NULLS LAST, r.nome, p.nome`,
     ),
     pool.query<Ponto>(
-      `SELECT p.id::text, p.nome, p.local_id::text AS "localId", l.nome AS local,
-        l.bloco, p.patch_panel_id::text AS "patchPanelId", pp.nome AS "patchPanel",
+      `SELECT p.id::text, p.nome,
+        CASE WHEN l.ativo THEN p.local_id::text END AS "localId",
+        COALESCE(l.nome, 'Não Atribuído') AS local, COALESCE(l.bloco, '—') AS bloco,
+        p.patch_panel_id::text AS "patchPanelId", pp.nome AS "patchPanel",
         rpp.nome AS "rackPatchPanel", p.porta_pp AS "portaPP",
         p.switch_id::text AS "switchId", s.nome AS switch, rs.nome AS "rackSwitch",
         p.porta_sw AS "portaSW", p.categoria, p.status
        FROM pontos_rede p
-       JOIN locais l ON l.id = p.local_id
+       LEFT JOIN locais l ON l.id = p.local_id AND l.ativo = true
        JOIN patch_panels pp ON pp.id = p.patch_panel_id
        JOIN racks rpp ON rpp.id = pp.rack_id
        JOIN switches s ON s.id = p.switch_id
@@ -159,10 +165,11 @@ export async function carregarDadosRelatorios(): Promise<DadosRelatorio> {
     pool.query<Teste>(
       `SELECT t.laudo AS id, p.nome AS "pontoId", t.norma, t.next_db::text AS next,
         t.atenuacao_db::text AS atenuacao, t.data_teste::text AS data, t.tecnico,
-        t.resultado, l.nome AS local, l.bloco, p.categoria
+        t.resultado, COALESCE(l.nome, 'Não Atribuído') AS local,
+        COALESCE(l.bloco, '—') AS bloco, p.categoria
        FROM testes_certificacao t
        JOIN pontos_rede p ON p.id = t.ponto_id
-       JOIN locais l ON l.id = p.local_id
+       LEFT JOIN locais l ON l.id = p.local_id AND l.ativo = true
        ORDER BY t.data_teste DESC, t.laudo`,
     ),
   ]);

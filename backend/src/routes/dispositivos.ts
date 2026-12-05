@@ -47,7 +47,8 @@ function responderErro(res: Response, error: unknown, operacao: string) {
 }
 
 const CAMPOS = `d.id::text, d.identificacao, d.categoria, d.tipo,
-  d.local_id::text AS "localId", l.nome AS "localNome", l.bloco AS "localBloco",
+  CASE WHEN l.ativo THEN d.local_id::text END AS "localId",
+  l.nome AS "localNome", l.bloco AS "localBloco",
   d.ponto_rede_id::text AS "pontoId", p.nome AS "pontoNome",
   s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status, d.ativo`;
 
@@ -69,7 +70,7 @@ router.get("/", async (_req, res) => {
     const result = await pool.query(
       `SELECT ${CAMPOS}
        FROM dispositivos d
-       JOIN locais l ON l.id = d.local_id
+       LEFT JOIN locais l ON l.id = d.local_id AND l.ativo = true
        LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
        LEFT JOIN switches s ON s.id = p.switch_id
        ORDER BY d.categoria, d.identificacao`,
@@ -101,7 +102,7 @@ router.post("/", exigirCargos("administrador", "gerente"), async (req, res) => {
       });
       const dispositivo = await client.query(
         `SELECT ${CAMPOS}
-         FROM dispositivos d JOIN locais l ON l.id = d.local_id
+         FROM dispositivos d LEFT JOIN locais l ON l.id = d.local_id AND l.ativo = true
          LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
          LEFT JOIN switches s ON s.id = p.switch_id WHERE d.id = $1`,
         [result.rows[0].id],
@@ -139,7 +140,7 @@ router.put("/:id", exigirCargos("administrador", "gerente"), async (req, res) =>
       });
       const dispositivo = await client.query(
         `SELECT ${CAMPOS}
-         FROM dispositivos d JOIN locais l ON l.id = d.local_id
+         FROM dispositivos d LEFT JOIN locais l ON l.id = d.local_id AND l.ativo = true
          LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
          LEFT JOIN switches s ON s.id = p.switch_id WHERE d.id = $1`,
         [id],

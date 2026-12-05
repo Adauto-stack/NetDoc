@@ -78,7 +78,7 @@ function Rede() {
                       {ponto.id}
                     </button>
                   </td>
-                  <td className="py-3 pr-4">{locais.find((local) => local.id === ponto.localId)?.nome ?? "Não informado"}</td>
+                  <td className="py-3 pr-4">{locais.find((local) => local.id === ponto.localId)?.nome ?? "Não Atribuído"}</td>
                   <td className="py-3 pr-4">{nomePatchPanel(ponto.patchPanelId)}</td>
                   <td className="py-3 pr-4">{ponto.portaPP}</td>
                   <td className="py-3 pr-4">{nomeSwitch(ponto.switchId)}</td>

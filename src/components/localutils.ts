@@ -18,7 +18,8 @@ export function encontrarLocal(texto: string, locais: LocalRegistro[]): LocalReg
   );
 }
 
-export function nomeDoLocal(localId: string, locais: LocalRegistro[] = []) {
+export function nomeDoLocal(localId: string | null, locais: LocalRegistro[] = []) {
+  if (localId === null) return "Não Atribuído";
   const local = locais.find((l) => l.id === localId);
   return local ? rotuloDoLocal(local) : "—";
 }
