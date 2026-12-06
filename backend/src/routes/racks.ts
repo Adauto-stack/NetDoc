@@ -3,7 +3,7 @@ import { executarComHistorico } from "../historico";
 import pool from "../db";
 
 const router = Router();
-const TAMANHOS_RACK_U = [4, 6, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48];
+const TAMANHOS_RACK_U = [4, 6, 8, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48];
 
 function idValido(valor: string) {
   return /^[1-9]\d*$/.test(valor) ? valor : null;

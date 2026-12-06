@@ -31,7 +31,7 @@ create table racks (
   nome         text not null unique,
   local_id     bigint references locais(id) on delete set null,
   tamanho_u    integer not null
-               check (tamanho_u in (4, 6, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48)),
+               check (tamanho_u in (4, 6, 8, 9, 12, 16, 20, 24, 27, 32, 36, 42, 44, 45, 47, 48)),
   temperatura  numeric(4,1),
   ativo        boolean not null default true,
   criado_em    timestamptz not null default now()
