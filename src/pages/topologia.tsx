@@ -326,13 +326,17 @@ function Topologia() {
         const pontoStep = altura / Math.max(1, pontosDoLocal.length);
         pontosDoLocal.forEach((ponto, index) => {
           const pontoNodeId = `ponto:${ponto.id}`;
+          const portasAssociadas = [
+            ponto.patchPanelId && ponto.portaPP !== null ? `PP ${ponto.patchPanelId} porta ${ponto.portaPP}` : null,
+            ponto.switchId && ponto.portaSW !== null ? `SW ${ponto.switchId} porta ${ponto.portaSW}` : null,
+          ].filter((valor): valor is string => valor !== null);
           nos.push({
             id: pontoNodeId,
             type: "infraestrutura",
             position: { x: 1370, y: cursorY + pontoStep * (index + 0.5) },
             data: {
               titulo: ponto.nome,
-              subtitulo: `${ponto.status} · PP ${ponto.portaPP} ↔ SW ${ponto.portaSW}`,
+              subtitulo: `${ponto.status} · ${portasAssociadas.length ? portasAssociadas.join(" · ") : "sem conexões associadas"}`,
               tipo: "ponto",
               aoSelecionar: () => setSelecionado({ tipo: "ponto", id: ponto.id }),
             },
@@ -401,9 +405,9 @@ function Topologia() {
       const pontoNodeId = `ponto:${ponto.id}`;
       if (!nos.some((no) => no.id === pontoNodeId)) continue;
 
-      const patchId = `patch-panel:${ponto.patchPanelId}`;
-      const switchId = `switch:${ponto.switchId}`;
-      if (nos.some((no) => no.id === patchId)) {
+      const patchId = ponto.patchPanelId ? `patch-panel:${ponto.patchPanelId}` : null;
+      const switchId = ponto.switchId ? `switch:${ponto.switchId}` : null;
+      if (patchId && ponto.portaPP !== null && nos.some((no) => no.id === patchId)) {
         arestas.push({
           id: `${patchId}-${pontoNodeId}`,
           source: patchId,
@@ -415,7 +419,7 @@ function Topologia() {
           labelStyle: { fill: "#a78bfa", fontSize: 11 },
         });
       }
-      if (nos.some((no) => no.id === switchId)) {
+      if (switchId && ponto.portaSW !== null && nos.some((no) => no.id === switchId)) {
         arestas.push({
           id: `${pontoNodeId}-${switchId}`,
           source: pontoNodeId,
@@ -649,11 +653,15 @@ function Topologia() {
           ["Status", sw?.status ?? "Não informado"],
           ["Conexões documentadas", conexoes.map((ponto) => {
             if (tipo === "switch") {
-              const patch = dados.patchPanels.find((item) => item.id === ponto.patchPanelId);
-              return `${ponto.nome}: porta SW ${ponto.portaSW} ↔ ${patch?.nome ?? "patch panel não informado"} porta ${ponto.portaPP}`;
+              const patch = ponto.patchPanelId
+                ? dados.patchPanels.find((item) => item.id === ponto.patchPanelId)
+                : undefined;
+              return `${ponto.nome}: porta SW ${ponto.portaSW ?? "não informada"} ↔ ${patch?.nome ?? "Patch Panel não informado"}${ponto.portaPP === null ? "" : ` porta ${ponto.portaPP}`}`;
             }
-            const switchConectado = dados.switches.find((item) => item.id === ponto.switchId);
-            return `${ponto.nome}: porta PP ${ponto.portaPP} ↔ ${switchConectado?.nome ?? "switch não informado"} porta ${ponto.portaSW}`;
+            const switchConectado = ponto.switchId
+              ? dados.switches.find((item) => item.id === ponto.switchId)
+              : undefined;
+            return `${ponto.nome}: porta PP ${ponto.portaPP ?? "não informada"} ↔ ${switchConectado?.nome ?? "Switch não informado"}${ponto.portaSW === null ? "" : ` porta ${ponto.portaSW}`}`;
           }).join("; ") || "Não informado"],
         ],
       };
@@ -686,8 +694,12 @@ function Topologia() {
     const ponto: PontoTopologia | undefined = dados.pontos.find((item) => item.id === id);
     if (!ponto) return null;
     const local = dados.locais.find((item) => item.id === ponto.localId);
-    const patch = dados.patchPanels.find((item) => item.id === ponto.patchPanelId);
-    const sw = dados.switches.find((item) => item.id === ponto.switchId);
+    const patch = ponto.patchPanelId
+      ? dados.patchPanels.find((item) => item.id === ponto.patchPanelId)
+      : undefined;
+    const sw = ponto.switchId
+      ? dados.switches.find((item) => item.id === ponto.switchId)
+      : undefined;
     return {
       titulo: ponto.nome,
       linhas: [
@@ -695,8 +707,8 @@ function Topologia() {
         ["Local", local ? `${local.nome} · ${local.andar}` : "Não Atribuído"],
         ["Categoria", ponto.categoria],
         ["Status", ponto.status],
-        ["Patch panel", patch ? `${patch.nome} · porta ${ponto.portaPP}` : "Não informado"],
-        ["Switch", sw ? `${sw.nome} · porta ${ponto.portaSW}` : "Não informado"],
+        ["Patch panel", patch && ponto.portaPP !== null ? `${patch.nome} · porta ${ponto.portaPP}` : "Não informado"],
+        ["Switch", sw && ponto.portaSW !== null ? `${sw.nome} · porta ${ponto.portaSW}` : "Não informado"],
       ],
     };
   }, [dados, selecionado]);

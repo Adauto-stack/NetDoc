@@ -75,14 +75,14 @@ interface Ponto {
   localId: string | null;
   local: string;
   andar: string;
-  patchPanelId: string;
-  patchPanel: string;
-  rackPatchPanel: string;
-  portaPP: number;
-  switchId: string;
-  switch: string;
-  rackSwitch: string;
-  portaSW: number;
+  patchPanelId: string | null;
+  patchPanel: string | null;
+  rackPatchPanel: string | null;
+  portaPP: number | null;
+  switchId: string | null;
+  switch: string | null;
+  rackSwitch: string | null;
+  portaSW: number | null;
   categoria: string;
   status: string;
 }
@@ -156,10 +156,10 @@ export async function carregarDadosRelatorios(): Promise<DadosRelatorio> {
         p.porta_sw AS "portaSW", p.categoria, p.status
        FROM pontos_rede p
        LEFT JOIN locais l ON l.id = p.local_id AND l.ativo = true
-       JOIN patch_panels pp ON pp.id = p.patch_panel_id
-       JOIN racks rpp ON rpp.id = pp.rack_id
-       JOIN switches s ON s.id = p.switch_id
-       JOIN racks rs ON rs.id = s.rack_id
+       LEFT JOIN patch_panels pp ON pp.id = p.patch_panel_id
+       LEFT JOIN racks rpp ON rpp.id = pp.rack_id
+       LEFT JOIN switches s ON s.id = p.switch_id
+       LEFT JOIN racks rs ON rs.id = s.rack_id
        ORDER BY l.andar, l.nome, p.nome`,
     ),
     pool.query<Teste>(
@@ -256,13 +256,13 @@ async function inventarioXlsx(data: DadosRelatorio): Promise<Buffer> {
       point.nome,
       point.local,
       point.andar,
-      point.rackPatchPanel === point.rackSwitch
+      point.rackPatchPanel && point.rackSwitch && point.rackPatchPanel === point.rackSwitch
         ? point.rackPatchPanel
-        : `Patch panel: ${point.rackPatchPanel}; switch: ${point.rackSwitch}`,
-      point.patchPanel,
-      point.portaPP,
-      point.switch,
-      point.portaSW,
+        : `Patch panel: ${point.rackPatchPanel ?? "Não informado"}; switch: ${point.rackSwitch ?? "Não informado"}`,
+      point.patchPanel ?? "Não informado",
+      point.portaPP ?? "Não informada",
+      point.switch ?? "Não informado",
+      point.portaSW ?? "Não informada",
       point.categoria,
       point.status,
       test?.resultado ?? "Não testado",
@@ -454,7 +454,10 @@ function switchMapPdf(data: DadosRelatorio, responsavel: string) {
       item(doc, "Portas totais", device.portasTotal);
       doc.moveDown(0.5);
 
-      const byPort = new Map(data.pontos.filter((point) => point.switchId === device.id).map((point) => [point.portaSW, point]));
+      const byPort = new Map<number, Ponto>();
+      for (const point of data.pontos) {
+        if (point.switchId === device.id && point.portaSW !== null) byPort.set(point.portaSW, point);
+      }
       doc.font("Helvetica-Bold").fontSize(9).fillColor("#10213d").text("Painel frontal — associação documentada");
       doc.moveDown(0.35);
       const columns = 12;
@@ -481,12 +484,14 @@ function switchMapPdf(data: DadosRelatorio, responsavel: string) {
       const rows = [...Array(device.portasTotal).keys()].map((zero) => {
         const portNumber = zero + 1;
         const point = byPort.get(portNumber);
-        const patch = point ? data.patchPanels.find((entry) => entry.id === point.patchPanelId) : undefined;
+        const patch = point?.patchPanelId
+          ? data.patchPanels.find((entry) => entry.id === point.patchPanelId)
+          : undefined;
         return [
           String(portNumber),
           point ? (point.status === "Defeito" ? "Atenção: defeito registrado" : "Associação documentada") : "Sem associação registrada",
           point?.nome ?? "Não informado",
-          patch ? `${patch.nome} · porta ${point?.portaPP}` : "Não informado",
+          patch ? `${patch.nome} · porta ${point?.portaPP ?? "não informada"}` : "Não informado",
           "Não informado",
         ];
       });
@@ -670,7 +675,7 @@ function memorialPdf(data: DadosRelatorio, responsavel: string) {
     item(doc, "Categorias cadastradas", categories.length ? categories.join(", ") : "Não informado");
     paragrafo(doc, "Pontos e portas de patch panel/switch são relacionados conforme os registros do banco. A ausência de associação cadastrada não comprova estado físico da instalação.");
     for (const point of data.pontos) {
-      paragrafo(doc, `${point.nome}: ${point.local} (${point.andar}) · ${point.patchPanel}, porta ${point.portaPP} → ${point.switch}, porta ${point.portaSW}.`);
+      paragrafo(doc, `${point.nome}: ${point.local} (${point.andar}) · ${point.patchPanel ?? "Patch Panel não informado"}, porta ${point.portaPP ?? "não informada"} → ${point.switch ?? "Switch não informado"}, porta ${point.portaSW ?? "não informada"}.`);
     }
 
     tituloSecao(doc, "5. Normas e referências técnicas");

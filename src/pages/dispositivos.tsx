@@ -346,7 +346,7 @@ function Dispositivos() {
                     const sw = switches.find((item) => item.id === ponto.switchId);
                     return (
                       <option key={ponto.dbId ?? ponto.id} value={ponto.dbId ?? ""} disabled={!ponto.dbId}>
-                        {ponto.id} · {sw?.nome ?? "Switch não informado"} · porta {ponto.portaSW}
+                        {ponto.id} · {sw?.nome ?? "Switch não informado"} · porta {ponto.portaSW ?? "—"}
                       </option>
                     );
                   })}

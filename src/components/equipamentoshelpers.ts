@@ -11,7 +11,9 @@ export function pontosPorPortaDoSwitch(
 ): Map<number, PontoAdmin> {
   const mapa = new Map<number, PontoAdmin>();
   for (const ponto of pontos) {
-    if (ponto.switchId === switchId && ponto.id !== ignorarPontoId) mapa.set(ponto.portaSW, ponto);
+    if (ponto.switchId === switchId && ponto.portaSW !== null && ponto.id !== ignorarPontoId) {
+      mapa.set(ponto.portaSW, ponto);
+    }
   }
   return mapa;
 }
@@ -24,7 +26,9 @@ export function pontosPorPortaDoPatchPanel(
 ): Map<number, PontoAdmin> {
   const mapa = new Map<number, PontoAdmin>();
   for (const ponto of pontos) {
-    if (ponto.patchPanelId === patchPanelId && ponto.id !== ignorarPontoId) mapa.set(ponto.portaPP, ponto);
+    if (ponto.patchPanelId === patchPanelId && ponto.portaPP !== null && ponto.id !== ignorarPontoId) {
+      mapa.set(ponto.portaPP, ponto);
+    }
   }
   return mapa;
 }

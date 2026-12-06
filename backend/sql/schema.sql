@@ -79,15 +79,17 @@ create table pontos_rede (
   id              bigint generated always as identity primary key,
   nome            text not null unique,
   local_id        bigint references locais(id) on delete set null,
-  patch_panel_id  bigint not null references patch_panels(id) on delete restrict,
-  porta_pp        integer not null check (porta_pp > 0),
-  switch_id       bigint not null references switches(id) on delete restrict,
-  porta_sw        integer not null check (porta_sw > 0),
+  patch_panel_id  bigint references patch_panels(id) on delete restrict,
+  porta_pp        integer check (porta_pp is null or porta_pp > 0),
+  switch_id       bigint references switches(id) on delete restrict,
+  porta_sw        integer check (porta_sw is null or porta_sw > 0),
   categoria       text not null check (categoria in ('Cat5e', 'Cat6', 'Cat6A')),
   status          text not null default 'Ativo'
                   check (status in ('Ativo', 'Inativo', 'Defeito', 'Reservado')),
   ativo           boolean not null default true,
   criado_em       timestamptz not null default now(),
+  constraint pontos_patch_panel_porta_pareados check ((patch_panel_id is null) = (porta_pp is null)),
+  constraint pontos_switch_porta_pareados check ((switch_id is null) = (porta_sw is null)),
   constraint pontos_porta_pp_unica unique (patch_panel_id, porta_pp),
   constraint pontos_porta_sw_unica unique (switch_id, porta_sw)
 );
@@ -103,15 +105,20 @@ declare
   total_pp integer;
   total_sw integer;
 begin
-  select portas_total into total_pp from patch_panels where id = new.patch_panel_id;
-  select portas_total into total_sw from switches where id = new.switch_id;
-
-  if new.porta_pp > total_pp then
-    raise exception 'A porta % não existe: o patch panel tem apenas % portas', new.porta_pp, total_pp;
+  if new.patch_panel_id is not null then
+    select portas_total into total_pp from patch_panels where id = new.patch_panel_id;
+    if total_pp is null or new.porta_pp > total_pp then
+      raise exception 'A porta % não existe no patch panel selecionado.', new.porta_pp
+        using errcode = '23514';
+    end if;
   end if;
 
-  if new.porta_sw > total_sw then
-    raise exception 'A porta % não existe: o switch tem apenas % portas', new.porta_sw, total_sw;
+  if new.switch_id is not null then
+    select portas_total into total_sw from switches where id = new.switch_id;
+    if total_sw is null or new.porta_sw > total_sw then
+      raise exception 'A porta % não existe no switch selecionado.', new.porta_sw
+        using errcode = '23514';
+    end if;
   end if;
 
   return new;
@@ -455,7 +462,7 @@ create table historico_acoes (
   id              bigint generated always as identity primary key,
   entidade        text not null check (entidade in (
     'local', 'rack', 'switch', 'patch_panel', 'ponto_rede',
-    'dispositivo', 'teste', 'topologia', 'etiqueta_modelo'
+    'dispositivo', 'teste', 'topologia', 'etiqueta_modelo', 'cabeamento'
   )),
   entidade_id     text not null,
   acao            text not null check (acao in ('criar', 'editar', 'excluir', 'desativar', 'layout')),
@@ -741,6 +748,237 @@ before insert or update of rack_id, rack_posicao_u, altura_u on public.dispositi
 for each row
 when (new.rack_id is not null)
 execute function public.validar_ocupacao_u_equipamento();
+
+create table cabos (
+  id bigint generated always as identity primary key,
+  codigo text not null unique check (char_length(btrim(codigo)) between 1 and 80),
+  tipo text not null check (tipo in ('horizontal', 'backbone', 'patch_cord')),
+  comprimento_m numeric(8,2) not null check (comprimento_m > 0),
+  status text not null default 'Ativo'
+    check (status in ('Ativo', 'Inativo', 'Defeito', 'Reservado')),
+  local_origem_id bigint references locais(id) on delete restrict,
+  rack_origem_id bigint references racks(id) on delete restrict,
+  rack_destino_id bigint references racks(id) on delete restrict,
+  rack_id bigint references racks(id) on delete restrict,
+  patch_panel_id bigint references patch_panels(id) on delete restrict,
+  porta_patch_panel integer check (porta_patch_panel is null or porta_patch_panel > 0),
+  ponto_rede_id bigint references pontos_rede(id) on delete restrict,
+  meio text check (meio is null or meio in ('cobre', 'fibra_optica')),
+  categoria text check (categoria is null or categoria in ('Cat5e', 'Cat6', 'Cat6A')),
+  tipo_fibra text check (tipo_fibra is null or tipo_fibra in ('OM1', 'OM2', 'OM3', 'OM4', 'OM5', 'OS1', 'OS2')),
+  quantidade_fibras integer check (quantidade_fibras is null or quantidade_fibras > 0),
+  terminacao_origem text,
+  terminacao_destino text,
+  origem_tipo text check (origem_tipo is null or origem_tipo in ('patch_panel', 'switch', 'dispositivo', 'ponto', 'outro')),
+  origem_patch_panel_id bigint references patch_panels(id) on delete restrict,
+  origem_switch_id bigint references switches(id) on delete restrict,
+  origem_dispositivo_id bigint references dispositivos(id) on delete restrict,
+  origem_ponto_id bigint references pontos_rede(id) on delete restrict,
+  origem_descricao text,
+  origem_porta integer check (origem_porta is null or origem_porta > 0),
+  destino_tipo text check (destino_tipo is null or destino_tipo in ('patch_panel', 'switch', 'dispositivo', 'ponto', 'outro')),
+  destino_patch_panel_id bigint references patch_panels(id) on delete restrict,
+  destino_switch_id bigint references switches(id) on delete restrict,
+  destino_dispositivo_id bigint references dispositivos(id) on delete restrict,
+  destino_ponto_id bigint references pontos_rede(id) on delete restrict,
+  destino_descricao text,
+  destino_porta integer check (destino_porta is null or destino_porta > 0),
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint cabos_campos_por_tipo_check check (
+    (
+      tipo = 'horizontal'
+      and local_origem_id is not null and rack_destino_id is not null
+      and patch_panel_id is not null and porta_patch_panel is not null
+      and categoria is not null and meio is null and tipo_fibra is null
+      and quantidade_fibras is null and rack_origem_id is null and rack_id is null
+      and terminacao_origem is null and terminacao_destino is null
+      and origem_tipo is null and destino_tipo is null
+      and origem_patch_panel_id is null and origem_switch_id is null
+      and origem_dispositivo_id is null and origem_ponto_id is null and origem_descricao is null and origem_porta is null
+      and destino_patch_panel_id is null and destino_switch_id is null
+      and destino_dispositivo_id is null and destino_ponto_id is null and destino_descricao is null and destino_porta is null
+    )
+    or (
+      tipo = 'backbone'
+      and rack_origem_id is not null and rack_destino_id is not null
+      and rack_origem_id <> rack_destino_id and meio is not null
+      and terminacao_origem is not null and terminacao_destino is not null
+      and char_length(btrim(terminacao_origem)) > 0 and char_length(btrim(terminacao_destino)) > 0
+      and local_origem_id is null and patch_panel_id is null and porta_patch_panel is null
+      and ponto_rede_id is null and rack_id is null
+      and origem_tipo is null and destino_tipo is null
+      and origem_patch_panel_id is null and origem_switch_id is null
+      and origem_dispositivo_id is null and origem_ponto_id is null and origem_descricao is null and origem_porta is null
+      and destino_patch_panel_id is null and destino_switch_id is null
+      and destino_dispositivo_id is null and destino_ponto_id is null and destino_descricao is null and destino_porta is null
+      and (
+        (meio = 'cobre' and categoria is not null and tipo_fibra is null and quantidade_fibras is null)
+        or (meio = 'fibra_optica' and categoria is null and tipo_fibra is not null and quantidade_fibras is not null)
+      )
+    )
+    or (
+      tipo = 'patch_cord'
+      and meio is not null and rack_origem_id is null and rack_destino_id is null
+      and local_origem_id is null and patch_panel_id is null and porta_patch_panel is null
+      and ponto_rede_id is null and terminacao_origem is null and terminacao_destino is null
+      and (
+        (meio = 'cobre' and categoria is not null and tipo_fibra is null and quantidade_fibras is null)
+        or (meio = 'fibra_optica' and categoria is null and tipo_fibra is not null and quantidade_fibras is null)
+      )
+      and origem_tipo is not null and destino_tipo is not null
+    )
+  ),
+  constraint cabos_extremidade_origem_check check (
+    tipo <> 'patch_cord'
+    or (
+      (origem_tipo = 'patch_panel' and origem_patch_panel_id is not null
+        and origem_switch_id is null and origem_dispositivo_id is null and origem_ponto_id is null
+        and origem_descricao is null and origem_porta is not null)
+      or (origem_tipo = 'switch' and origem_switch_id is not null
+        and origem_patch_panel_id is null and origem_dispositivo_id is null and origem_ponto_id is null
+        and origem_descricao is null and origem_porta is not null)
+      or (origem_tipo = 'dispositivo' and origem_dispositivo_id is not null
+        and origem_patch_panel_id is null and origem_switch_id is null and origem_ponto_id is null
+        and origem_descricao is null and origem_porta is null)
+      or (origem_tipo = 'ponto' and origem_ponto_id is not null
+        and origem_patch_panel_id is null and origem_switch_id is null and origem_dispositivo_id is null
+        and origem_descricao is null and origem_porta is null)
+      or (origem_tipo = 'outro' and origem_descricao is not null and char_length(btrim(origem_descricao)) > 0
+        and origem_patch_panel_id is null and origem_switch_id is null and origem_dispositivo_id is null
+        and origem_ponto_id is null and origem_porta is null)
+    )
+  ),
+  constraint cabos_extremidade_destino_check check (
+    tipo <> 'patch_cord'
+    or (
+      (destino_tipo = 'patch_panel' and destino_patch_panel_id is not null
+        and destino_switch_id is null and destino_dispositivo_id is null and destino_ponto_id is null
+        and destino_descricao is null and destino_porta is not null)
+      or (destino_tipo = 'switch' and destino_switch_id is not null
+        and destino_patch_panel_id is null and destino_dispositivo_id is null and destino_ponto_id is null
+        and destino_descricao is null and destino_porta is not null)
+      or (destino_tipo = 'dispositivo' and destino_dispositivo_id is not null
+        and destino_patch_panel_id is null and destino_switch_id is null and destino_ponto_id is null
+        and destino_descricao is null and destino_porta is null)
+      or (destino_tipo = 'ponto' and destino_ponto_id is not null
+        and destino_patch_panel_id is null and destino_switch_id is null and destino_dispositivo_id is null
+        and destino_descricao is null and destino_porta is null)
+      or (destino_tipo = 'outro' and destino_descricao is not null and char_length(btrim(destino_descricao)) > 0
+        and destino_patch_panel_id is null and destino_switch_id is null and destino_dispositivo_id is null
+        and destino_ponto_id is null and destino_porta is null)
+    )
+  )
+);
+
+create unique index idx_cabos_horizontal_ponto_unico
+  on cabos (ponto_rede_id) where tipo = 'horizontal' and ponto_rede_id is not null;
+create unique index idx_cabos_horizontal_porta_pp_unica
+  on cabos (patch_panel_id, porta_patch_panel) where tipo = 'horizontal';
+create index idx_cabos_tipo_status on cabos (tipo, status);
+create index idx_cabos_local_origem on cabos (local_origem_id) where local_origem_id is not null;
+create index idx_cabos_racks on cabos (rack_origem_id, rack_destino_id);
+create index idx_cabos_rack on cabos (rack_id) where rack_id is not null;
+create index idx_cabos_patchcord_extremidades on cabos (
+  origem_patch_panel_id, origem_switch_id, destino_patch_panel_id, destino_switch_id
+) where tipo = 'patch_cord';
+
+create or replace function public.validar_extremidades_patch_cord()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  portas integer;
+  duplicado boolean;
+begin
+  if new.tipo <> 'patch_cord' then return new; end if;
+  perform pg_advisory_xact_lock(631201, 1);
+
+  if new.origem_patch_panel_id is not null then
+    select portas_total into portas from public.patch_panels where id = new.origem_patch_panel_id and ativo;
+    if portas is null or new.origem_porta > portas then
+      raise exception 'CABEAMENTO: Patch Panel ou porta de origem inválida/inativa.' using errcode = '23514';
+    end if;
+  elsif new.origem_switch_id is not null then
+    select portas_total into portas from public.switches where id = new.origem_switch_id and ativo;
+    if portas is null or new.origem_porta > portas then
+      raise exception 'CABEAMENTO: Switch ou porta de origem inválida/inativa.' using errcode = '23514';
+    end if;
+  end if;
+
+  if new.destino_patch_panel_id is not null then
+    select portas_total into portas from public.patch_panels where id = new.destino_patch_panel_id and ativo;
+    if portas is null or new.destino_porta > portas then
+      raise exception 'CABEAMENTO: Patch Panel ou porta de destino inválida/inativa.' using errcode = '23514';
+    end if;
+  elsif new.destino_switch_id is not null then
+    select portas_total into portas from public.switches where id = new.destino_switch_id and ativo;
+    if portas is null or new.destino_porta > portas then
+      raise exception 'CABEAMENTO: Switch ou porta de destino inválida/inativa.' using errcode = '23514';
+    end if;
+  end if;
+
+  if (new.origem_patch_panel_id is not null and new.origem_patch_panel_id = new.destino_patch_panel_id and new.origem_porta = new.destino_porta)
+    or (new.origem_switch_id is not null and new.origem_switch_id = new.destino_switch_id and new.origem_porta = new.destino_porta)
+    or (new.origem_dispositivo_id is not null and new.origem_dispositivo_id = new.destino_dispositivo_id)
+    or (new.origem_ponto_id is not null and new.origem_ponto_id = new.destino_ponto_id)
+    or (new.origem_tipo = 'outro' and new.origem_descricao = new.destino_descricao) then
+    raise exception 'CABEAMENTO: origem e destino não podem ser a mesma extremidade.' using errcode = '23514';
+  end if;
+
+  select exists (
+    select 1 from public.cabos c
+    where c.tipo = 'patch_cord' and c.id <> coalesce(new.id, 0)
+      and (
+        (new.origem_patch_panel_id is not null and (
+          (c.origem_patch_panel_id = new.origem_patch_panel_id and c.origem_porta = new.origem_porta)
+          or (c.destino_patch_panel_id = new.origem_patch_panel_id and c.destino_porta = new.origem_porta)))
+        or (new.origem_switch_id is not null and (
+          (c.origem_switch_id = new.origem_switch_id and c.origem_porta = new.origem_porta)
+          or (c.destino_switch_id = new.origem_switch_id and c.destino_porta = new.origem_porta)))
+        or (new.destino_patch_panel_id is not null and (
+          (c.origem_patch_panel_id = new.destino_patch_panel_id and c.origem_porta = new.destino_porta)
+          or (c.destino_patch_panel_id = new.destino_patch_panel_id and c.destino_porta = new.destino_porta)))
+        or (new.destino_switch_id is not null and (
+          (c.origem_switch_id = new.destino_switch_id and c.origem_porta = new.destino_porta)
+          or (c.destino_switch_id = new.destino_switch_id and c.destino_porta = new.destino_porta)))
+        or (new.origem_dispositivo_id is not null and (
+          c.origem_dispositivo_id = new.origem_dispositivo_id or c.destino_dispositivo_id = new.origem_dispositivo_id))
+        or (new.destino_dispositivo_id is not null and (
+          c.origem_dispositivo_id = new.destino_dispositivo_id or c.destino_dispositivo_id = new.destino_dispositivo_id))
+        or (new.origem_ponto_id is not null and (
+          c.origem_ponto_id = new.origem_ponto_id or c.destino_ponto_id = new.origem_ponto_id))
+        or (new.destino_ponto_id is not null and (
+          c.origem_ponto_id = new.destino_ponto_id or c.destino_ponto_id = new.destino_ponto_id))
+        or (new.origem_tipo = 'outro' and (
+          (c.origem_tipo = 'outro' and lower(btrim(c.origem_descricao)) = lower(btrim(new.origem_descricao)))
+          or (c.destino_tipo = 'outro' and lower(btrim(c.destino_descricao)) = lower(btrim(new.origem_descricao)))
+        ))
+        or (new.destino_tipo = 'outro' and (
+          (c.origem_tipo = 'outro' and lower(btrim(c.origem_descricao)) = lower(btrim(new.destino_descricao)))
+          or (c.destino_tipo = 'outro' and lower(btrim(c.destino_descricao)) = lower(btrim(new.destino_descricao)))
+        ))
+      )
+  ) into duplicado;
+  if duplicado then
+    raise exception 'CABEAMENTO: uma das portas ou extremidades já está associada a outro Patch Cord.'
+      using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_validar_extremidades_patch_cord
+before insert or update of tipo, origem_tipo, origem_patch_panel_id, origem_switch_id,
+  origem_dispositivo_id, origem_ponto_id, origem_descricao, origem_porta,
+  destino_tipo, destino_patch_panel_id, destino_switch_id, destino_dispositivo_id,
+  destino_ponto_id, destino_descricao, destino_porta
+on cabos for each row execute function public.validar_extremidades_patch_cord();
+
+alter table cabos enable row level security;
+revoke all on table cabos from anon, authenticated;
+revoke all on sequence cabos_id_seq from anon, authenticated;
 
 create table topologia_layout (
   id              boolean primary key default true check (id),

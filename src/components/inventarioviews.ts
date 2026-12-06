@@ -16,9 +16,9 @@ export interface LinhaDePonto {
   id: string;
   local: string;
   patchPanel: string;
-  portaPP: number;
+  portaPP: number | null;
   switchNome: string;
-  portaSW: number;
+  portaSW: number | null;
   categoria: string;
   status: Status;
   ativo: boolean;
@@ -151,8 +151,8 @@ const doisDigitos = (n: number) => String(n).padStart(2, "0");
 export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): VisoesDoInventario {
   const { locais, racks: racksCadastros, pontos, switches, patchPanels, dispositivos = [] } = dados;
 
-  const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
-  const nomeSwitch = (id: string) => switches.find((s) => s.id === id)?.nome ?? id;
+  const nomePatchPanel = (id: string | null) => id ? patchPanels.find((p) => p.id === id)?.nome ?? id : "Não associado";
+  const nomeSwitch = (id: string | null) => id ? switches.find((s) => s.id === id)?.nome ?? id : "Não associado";
 
   // ---- pontos
   const linhasDePontos: LinhaDePonto[] = pontos.map((ponto) => ({
@@ -171,8 +171,12 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
     dbId: ponto.dbId ?? ponto.id,
     ponto: ponto.id,
     local: nomeDoLocal(ponto.localId, locais),
-    patchPanelPorta: `${nomePatchPanel(ponto.patchPanelId)}-${doisDigitos(ponto.portaPP)}`,
-    switchPorta: `${nomeSwitch(ponto.switchId)}-${doisDigitos(ponto.portaSW)}`,
+    patchPanelPorta: ponto.patchPanelId && ponto.portaPP !== null
+      ? `${nomePatchPanel(ponto.patchPanelId)}-${doisDigitos(ponto.portaPP)}`
+      : "Não associado",
+    switchPorta: ponto.switchId && ponto.portaSW !== null
+      ? `${nomeSwitch(ponto.switchId)}-${doisDigitos(ponto.portaSW)}`
+      : "Não associado",
     categoria: ponto.categoria,
   }));
 

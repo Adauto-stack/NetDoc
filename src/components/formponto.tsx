@@ -27,7 +27,7 @@ import {
 import { pontosPorPortaDoPatchPanel, pontosPorPortaDoSwitch } from "./equipamentoshelpers";
 import type { Status } from "./statusbadge";
 
-const ETAPAS = ["Ponto", "Switch", "Patch panel"];
+const ETAPAS = ["Ponto", "Switch (opcional)", "Patch panel (opcional)"];
 
 // Quais campos (chaves de erro) pertencem a cada etapa
 const CAMPOS_DA_ETAPA: string[][] = [
@@ -42,8 +42,7 @@ interface FormPontoProps {
   aoCancelar: () => void;
 }
 
-// Cadastro/edição de ponto em 3 etapas: dados do ponto -> switch e porta -> patch panel e porta.
-// Ao concluir a última etapa, o ponto é salvo.
+// As associações de switch e patch panel são opcionais e podem ser documentadas depois.
 function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
   const { pontos, switches, patchPanels, locais, racks, carregando } = useEquipamentos();
   const modo: ModoDeSalvar = inicial ? "editar" : "criar";
@@ -91,10 +90,10 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
     return {
       id: id.trim(),
       localId: encontrarLocal(local, locais)?.id ?? "",
-      patchPanelId,
-      portaPP: portaPP ?? 0,
-      switchId,
-      portaSW: portaSW ?? 0,
+      patchPanelId: patchPanelId || null,
+      portaPP,
+      switchId: switchId || null,
+      portaSW,
       categoria,
       status,
     };
@@ -147,9 +146,9 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
               {inicial ? `Editar ponto ${inicial.id}` : "Novo ponto de rede"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {etapa === 0 && "Informe os dados do ponto."}
+              {etapa === 0 && "Informe os dados do ponto. As conexões podem ser documentadas depois."}
               {etapa === 1 && "Escolha o switch e a porta onde o ponto está documentado."}
-              {etapa === 2 && "Escolha o patch panel e a porta do cabeamento horizontal."}
+              {etapa === 2 && "Escolha o patch panel e a porta do cabeamento horizontal, se já estiverem definidos."}
             </p>
           </div>
           <EtapasPonto etapas={ETAPAS} atual={etapa} />
@@ -247,33 +246,45 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
           )}
 
           {etapa === 1 && (
-            <EtapaEquipamento
-              tipo="switch"
-              opcoes={switches.filter((s) => s.ativo !== false).map((s) => ({
-                id: s.id,
-                rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não Atribuído"}`,
-              }))}
-              equipamentoId={switchId}
-              aoMudarEquipamento={(novo) => {
-                setSwitchId(novo);
-                setPortaSW(null);
-                limpar("switchId", "portaSW");
-              }}
-              total={switchEscolhido?.portasTotal}
-              titulo={switchEscolhido ? `${switchEscolhido.nome} · ${switchEscolhido.modelo}` : ""}
-              ocupacao={ocupacaoSwitch}
-              porta={portaSW}
-              aoEscolherPorta={(numero) => {
-                setPortaSW(numero);
-                limpar("portaSW");
-              }}
-              erroEquipamento={erros.switchId}
-              erroPorta={erros.portaSW}
-            />
+            <div className="space-y-4">
+              <EtapaEquipamento
+                tipo="switch"
+                opcoes={switches.filter((s) => s.ativo !== false).map((s) => ({
+                  id: s.id,
+                  rotulo: `${s.nome} · ${s.modelo} · ${locais.find((localItem) => localItem.id === racks.find((rack) => rack.id === s.rackId)?.localId)?.nome ?? "Não Atribuído"}`,
+                }))}
+                equipamentoId={switchId}
+                aoMudarEquipamento={(novo) => {
+                  setSwitchId(novo);
+                  setPortaSW(null);
+                  limpar("switchId", "portaSW");
+                }}
+                total={switchEscolhido?.portasTotal}
+                titulo={switchEscolhido ? `${switchEscolhido.nome} · ${switchEscolhido.modelo}` : ""}
+                ocupacao={ocupacaoSwitch}
+                porta={portaSW}
+                aoEscolherPorta={(numero) => {
+                  setPortaSW(numero);
+                  limpar("portaSW");
+                }}
+                erroEquipamento={erros.switchId}
+                erroPorta={erros.portaSW}
+              />
+              {switchId && (
+                <Button type="button" variant="outline" onClick={() => {
+                  setSwitchId("");
+                  setPortaSW(null);
+                  limpar("switchId", "portaSW");
+                }}>
+                  Remover associação com switch
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">Você pode continuar sem selecionar um switch e registrar essa conexão posteriormente.</p>
+            </div>
           )}
 
           {etapa === 2 && (
-            <>
+            <div className="space-y-4">
               <EtapaEquipamento
                 tipo="patch"
                 opcoes={patchPanels.filter((p) => p.ativo !== false).map((p) => ({
@@ -297,6 +308,16 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                 erroEquipamento={erros.patchPanelId}
                 erroPorta={erros.portaPP}
               />
+              {patchPanelId && (
+                <Button type="button" variant="outline" onClick={() => {
+                  setPatchPanelId("");
+                  setPortaPP(null);
+                  limpar("patchPanelId", "portaPP");
+                }}>
+                  Remover associação com Patch Panel
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">O Patch Panel e sua porta também podem ser associados posteriormente.</p>
 
               {categoriaDiferente && patchEscolhido && (
                 <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -320,7 +341,7 @@ function FormPonto({ inicial, aoSalvar, aoCancelar }: FormPontoProps) {
                   </p>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
 

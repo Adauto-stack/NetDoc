@@ -1,3 +1,5 @@
+import type { CaboRegistro, DadosCabo } from "./cabeamentodata";
+
 export interface LocalRegistro {
   id: string;
   nome: string;
@@ -46,10 +48,10 @@ export interface PontoTopologia {
   id: string;
   nome: string;
   localId: string | null;
-  patchPanelId: string;
-  portaPP: number;
-  switchId: string;
-  portaSW: number;
+  patchPanelId: string | null;
+  portaPP: number | null;
+  switchId: string | null;
+  portaSW: number | null;
   categoria: string;
   status: string;
   ativo?: boolean;
@@ -245,6 +247,21 @@ export function salvarPontoApi(dados: Omit<PontoTopologia, "id"> & { nome: strin
 
 export function excluirPontoApi(dbId: string) {
   return requisicao<void>(`/pontos/${encodeURIComponent(dbId)}`, { method: "DELETE" });
+}
+
+export function listarCabos() {
+  return requisicao<CaboRegistro[]>("/cabeamento");
+}
+
+export function salvarCaboApi(dados: DadosCabo, id?: string) {
+  return requisicao<CaboRegistro>(
+    id ? `/cabeamento/${encodeURIComponent(id)}` : "/cabeamento",
+    { method: id ? "PUT" : "POST", body: JSON.stringify(dados) },
+  );
+}
+
+export function excluirCaboApi(id: string) {
+  return requisicao<void>(`/cabeamento/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function listarTestesCertificacao() {

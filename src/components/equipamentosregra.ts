@@ -223,18 +223,26 @@ export function validarPonto(
   if (!STATUS_DE_PONTO.includes(dados.status)) erros.status = "Selecione o status.";
 
   // A porta do próprio ponto (ao editar) não conta como ocupada
-  const sw = inventario.switches.find((s) => s.id === dados.switchId);
-  if (!sw || sw.ativo === false) erros.switchId = "Selecione um switch ativo.";
-  else {
-    validarPortaEscolhida(erros, "portaSW", dados.portaSW, sw.portasTotal,
-      pontosPorPortaDoSwitch(inventario.pontos, sw.id, codigo), "switch");
+  if (dados.switchId === null) {
+    if (dados.portaSW !== null) erros.switchId = "Selecione um switch para a porta informada.";
+  } else {
+    const sw = inventario.switches.find((s) => s.id === dados.switchId);
+    if (!sw || sw.ativo === false) erros.switchId = "Selecione um switch ativo.";
+    else {
+      validarPortaEscolhida(erros, "portaSW", dados.portaSW ?? 0, sw.portasTotal,
+        pontosPorPortaDoSwitch(inventario.pontos, sw.id, codigo), "switch");
+    }
   }
 
-  const pp = inventario.patchPanels.find((p) => p.id === dados.patchPanelId);
-  if (!pp || pp.ativo === false) erros.patchPanelId = "Selecione um patch panel ativo.";
-  else {
-    validarPortaEscolhida(erros, "portaPP", dados.portaPP, pp.portasTotal,
-      pontosPorPortaDoPatchPanel(inventario.pontos, pp.id, codigo), "patch panel");
+  if (dados.patchPanelId === null) {
+    if (dados.portaPP !== null) erros.patchPanelId = "Selecione um patch panel para a porta informada.";
+  } else {
+    const pp = inventario.patchPanels.find((p) => p.id === dados.patchPanelId);
+    if (!pp || pp.ativo === false) erros.patchPanelId = "Selecione um patch panel ativo.";
+    else {
+      validarPortaEscolhida(erros, "portaPP", dados.portaPP ?? 0, pp.portasTotal,
+        pontosPorPortaDoPatchPanel(inventario.pontos, pp.id, codigo), "patch panel");
+    }
   }
 
   return erros;

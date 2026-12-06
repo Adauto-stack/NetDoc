@@ -21,6 +21,19 @@ const entidades: Record<string, DefinicaoEntidade> = {
   teste: { tabela: "testes_certificacao", chave: "id", colunas: ["id", "laudo", "ponto_id", "norma", "next_db", "atenuacao_db", "data_teste", "tecnico", "resultado", "criado_em"] },
   topologia: { tabela: "topologia_layout", chave: "id", colunas: ["id", "posicoes", "atualizado_por", "atualizado_em"] },
   etiqueta_modelo: { tabela: "etiqueta_modelos", chave: "id", colunas: ["id", "nome", "largura_mm", "altura_mm", "criado_por", "criado_em", "atualizado_por", "atualizado_em"] },
+  cabeamento: {
+    tabela: "cabos",
+    chave: "id",
+    colunas: [
+      "id", "codigo", "tipo", "comprimento_m", "status", "local_origem_id", "rack_origem_id",
+      "rack_destino_id", "rack_id", "patch_panel_id", "porta_patch_panel", "ponto_rede_id",
+      "meio", "categoria", "tipo_fibra", "quantidade_fibras", "terminacao_origem", "terminacao_destino",
+      "origem_tipo", "origem_patch_panel_id", "origem_switch_id", "origem_dispositivo_id",
+      "origem_ponto_id", "origem_descricao", "origem_porta", "destino_tipo", "destino_patch_panel_id",
+      "destino_switch_id", "destino_dispositivo_id", "destino_ponto_id", "destino_descricao",
+      "destino_porta", "criado_em", "atualizado_em",
+    ],
+  },
 };
 
 function identificadorSql(valor: string) {

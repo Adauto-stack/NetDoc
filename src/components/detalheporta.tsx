@@ -50,8 +50,12 @@ function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
     );
   }
 
-  const nomePatchPanel = patchPanels.find((p) => p.id === ponto.patchPanelId)?.nome ?? ponto.patchPanelId;
-  const nomeSwitch = switches.find((s) => s.id === ponto.switchId)?.nome ?? ponto.switchId;
+  const nomePatchPanel = ponto.patchPanelId
+    ? patchPanels.find((p) => p.id === ponto.patchPanelId)?.nome ?? ponto.patchPanelId
+    : "Não associado";
+  const nomeSwitch = ponto.switchId
+    ? switches.find((s) => s.id === ponto.switchId)?.nome ?? ponto.switchId
+    : "Não associado";
   const teste = ultimoTeste(ponto.id, testes);
 
   return (
@@ -69,10 +73,14 @@ function DetalhePorta({ equipamento, porta, ponto }: DetalhePortaProps) {
           <CategoriaBadge categoria={ponto.categoria} />
         </Linha>
         <Linha rotulo="Cabeamento horizontal">
-          {ponto.id} ↔ {nomePatchPanel}, porta {ponto.portaPP}
+          {ponto.patchPanelId && ponto.portaPP !== null
+            ? `${ponto.id} ↔ ${nomePatchPanel}, porta ${ponto.portaPP}`
+            : "Não documentado"}
         </Linha>
         <Linha rotulo="Patch cord">
-          {nomePatchPanel} p.{ponto.portaPP} → {nomeSwitch} p.{ponto.portaSW}
+          {ponto.patchPanelId && ponto.portaPP !== null && ponto.switchId && ponto.portaSW !== null
+            ? `${nomePatchPanel} p.${ponto.portaPP} → ${nomeSwitch} p.${ponto.portaSW}`
+            : "Não documentado"}
         </Linha>
       </Grupo>
 

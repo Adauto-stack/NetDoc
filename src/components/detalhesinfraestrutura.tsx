@@ -66,6 +66,8 @@ export function DetalhePontoSelecionado({
   const { locais } = useEquipamentos();
   const [equipamentoExibido, setEquipamentoExibido] = useState<"switch" | "patch">("switch");
   const local = locais.find((item) => item.id === ponto.localId);
+  const temSwitch = ponto.switchId !== null && ponto.portaSW !== null;
+  const temPatchPanel = ponto.patchPanelId !== null && ponto.portaPP !== null;
 
   return (
     <Card className="mt-4">
@@ -105,20 +107,32 @@ export function DetalhePontoSelecionado({
         <div className="space-y-3">
           <div>
             <p className="text-sm font-semibold">Porta associada</p>
-            <p className="text-xs text-muted-foreground">Alterne a visualização entre o switch e o patch panel deste ponto.</p>
+            <p className="text-xs text-muted-foreground">Conexões ainda não documentadas podem ser preenchidas na edição do ponto.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant={equipamentoExibido === "switch" ? "default" : "outline"} onClick={() => setEquipamentoExibido("switch")}>
-              <Router size={15} /> Switch · porta {ponto.portaSW}
-            </Button>
-            <Button type="button" size="sm" variant={equipamentoExibido === "patch" ? "default" : "outline"} onClick={() => setEquipamentoExibido("patch")}>
-              <Server size={15} /> Patch panel · porta {ponto.portaPP}
-            </Button>
+            {temSwitch && (
+              <Button type="button" size="sm" variant={equipamentoExibido === "switch" ? "default" : "outline"} onClick={() => setEquipamentoExibido("switch")}>
+                <Router size={15} /> Switch · porta {ponto.portaSW}
+              </Button>
+            )}
+            {temPatchPanel && (
+              <Button type="button" size="sm" variant={equipamentoExibido === "patch" ? "default" : "outline"} onClick={() => setEquipamentoExibido("patch")}>
+                <Server size={15} /> Patch panel · porta {ponto.portaPP}
+              </Button>
+            )}
           </div>
-          {equipamentoExibido === "switch" ? (
+          {equipamentoExibido === "switch" && ponto.switchId !== null && ponto.portaSW !== null ? (
             <PainelPortasConsulta key={`switch:${ponto.switchId}`} tipo="switch" equipamentoId={ponto.switchId} portaInicial={ponto.portaSW} />
-          ) : (
+          ) : equipamentoExibido === "patch" && ponto.patchPanelId !== null && ponto.portaPP !== null ? (
             <PainelPortasConsulta key={`patch:${ponto.patchPanelId}`} tipo="patch" equipamentoId={ponto.patchPanelId} portaInicial={ponto.portaPP} />
+          ) : ponto.switchId !== null && ponto.portaSW !== null ? (
+            <PainelPortasConsulta key={`switch:${ponto.switchId}`} tipo="switch" equipamentoId={ponto.switchId} portaInicial={ponto.portaSW} />
+          ) : ponto.patchPanelId !== null && ponto.portaPP !== null ? (
+            <PainelPortasConsulta key={`patch:${ponto.patchPanelId}`} tipo="patch" equipamentoId={ponto.patchPanelId} portaInicial={ponto.portaPP} />
+          ) : (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              Nenhuma porta de switch ou Patch Panel foi associada a este ponto.
+            </p>
           )}
         </div>
       </CardContent>

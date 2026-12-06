@@ -48,9 +48,9 @@ function TabelaInventario() {
                     <td className="py-3 pr-4 font-medium text-blue-600">{ponto.id}</td>
                     <td className="py-3 pr-4">{ponto.local}</td>
                     <td className="py-3 pr-4">{ponto.patchPanel}</td>
-                    <td className="py-3 pr-4">{ponto.portaPP}</td>
+                    <td className="py-3 pr-4">{ponto.portaPP ?? "—"}</td>
                     <td className="py-3 pr-4">{ponto.switchNome}</td>
-                    <td className="py-3 pr-4">{ponto.portaSW}</td>
+                    <td className="py-3 pr-4">{ponto.portaSW ?? "—"}</td>
                     <td className="py-3 pr-4">
                       <CategoriaBadge categoria={ponto.categoria} />
                     </td>

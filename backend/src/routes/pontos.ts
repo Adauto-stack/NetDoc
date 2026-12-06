@@ -10,10 +10,24 @@ function idValido(valor: string) {
   return /^[1-9]\d*$/.test(valor) ? valor : null;
 }
 
+function idOpcional(valor: unknown) {
+  if (valor === undefined || valor === null || valor === "") return { valido: true, id: null };
+  const id = idValido(String(valor));
+  return { valido: id !== null, id };
+}
+
+function portaOpcional(valor: unknown) {
+  if (valor === undefined || valor === null || valor === "") return { valido: true, porta: null };
+  const porta = Number(valor);
+  return { valido: Number.isInteger(porta) && porta > 0, porta };
+}
+
 function responderErro(res: Response, error: unknown, operacao: string) {
   console.error(`Erro ao ${operacao} ponto de rede:`, error);
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code;
+    const message = "message" in error && typeof error.message === "string" ? error.message : "";
+    if (message.startsWith("CABEAMENTO:")) return res.status(409).json({ mensagem: message.slice("CABEAMENTO:".length).trim() });
     if (code === "23505") return res.status(409).json({ mensagem: "Código do ponto ou porta já está em uso." });
     if (code === "23503") return res.status(409).json({ mensagem: "Um dos locais ou equipamentos relacionados não existe." });
     if (code === "23514" || code === "P0001") return res.status(400).json({ mensagem: "Uma porta selecionada não existe no equipamento ou os dados não atendem às regras do cadastro." });
@@ -26,16 +40,27 @@ function validar(body: unknown) {
   const dados = body as Record<string, unknown>;
   const nome = typeof dados.nome === "string" ? dados.nome.trim() : "";
   const localId = idValido(String(dados.localId ?? ""));
-  const patchPanelId = idValido(String(dados.patchPanelId ?? ""));
-  const portaPP = Number(dados.portaPP);
-  const switchId = idValido(String(dados.switchId ?? ""));
-  const portaSW = Number(dados.portaSW);
+  const patchPanel = idOpcional(dados.patchPanelId);
+  const portaPatch = portaOpcional(dados.portaPP);
+  const sw = idOpcional(dados.switchId);
+  const portaSwitch = portaOpcional(dados.portaSW);
   const categoria = typeof dados.categoria === "string" ? dados.categoria : "";
   const status = typeof dados.status === "string" ? dados.status : "";
-  if (!nome || !localId || !patchPanelId || !Number.isInteger(portaPP) || portaPP < 1 ||
-    !switchId || !Number.isInteger(portaSW) || portaSW < 1 ||
+  if (!nome || !localId || !patchPanel.valido || !portaPatch.valido ||
+    !sw.valido || !portaSwitch.valido ||
+    (patchPanel.id === null) !== (portaPatch.porta === null) ||
+    (sw.id === null) !== (portaSwitch.porta === null) ||
     !CATEGORIAS.includes(categoria) || !STATUS.includes(status)) return null;
-  return { nome, localId, patchPanelId, portaPP, switchId, portaSW, categoria, status };
+  return {
+    nome,
+    localId,
+    patchPanelId: patchPanel.id,
+    portaPP: portaPatch.porta,
+    switchId: sw.id,
+    portaSW: portaSwitch.porta,
+    categoria,
+    status,
+  };
 }
 
 async function relacionamentosAtivos(dados: NonNullable<ReturnType<typeof validar>>) {
@@ -48,8 +73,8 @@ async function relacionamentosAtivos(dados: NonNullable<ReturnType<typeof valida
   );
   const row = result.rows[0];
   if (row.local_ativo !== true) return "Associe o ponto a um local ativo.";
-  if (row.patch_panel_ativo !== true) return "Associe o ponto a um patch panel ativo.";
-  if (row.switch_ativo !== true) return "Associe o ponto a um switch ativo.";
+  if (dados.patchPanelId !== null && row.patch_panel_ativo !== true) return "Associe o ponto a um patch panel ativo.";
+  if (dados.switchId !== null && row.switch_ativo !== true) return "Associe o ponto a um switch ativo.";
   return null;
 }
 
@@ -133,8 +158,14 @@ router.delete("/:id", async (req, res) => {
       const snapshot = await client.query("SELECT to_jsonb(p) AS snapshot FROM pontos_rede p WHERE id = $1 FOR UPDATE", [id]);
       if (!snapshot.rowCount) return { state: "missing" as const };
       const dependencias = await client.query("SELECT count(*) FROM testes_certificacao WHERE ponto_id = $1", [id]);
-      const count = Number(dependencias.rows[0].count);
-      if (count > 0) return { state: "blocked" as const, count };
+      const cabos = await client.query(
+        `SELECT count(*) FROM cabos
+         WHERE ponto_rede_id = $1 OR origem_ponto_id = $1 OR destino_ponto_id = $1`,
+        [id],
+      );
+      const laudosCount = Number(dependencias.rows[0].count);
+      const cabosCount = Number(cabos.rows[0].count);
+      if (laudosCount > 0 || cabosCount > 0) return { state: "blocked" as const, laudosCount, cabosCount };
       await client.query("DELETE FROM pontos_rede WHERE id = $1", [id]);
       await registrar({
         entidade: "ponto_rede", entidadeId: id, acao: "excluir",
@@ -144,7 +175,13 @@ router.delete("/:id", async (req, res) => {
       return { state: "deleted" as const };
     });
     if (deleted.state === "missing") return res.status(404).json({ mensagem: "Ponto de rede não encontrado." });
-    if (deleted.state === "blocked") return res.status(409).json({ mensagem: `Não é possível excluir: este ponto possui ${deleted.count} laudo(s) de certificação associados.` });
+    if (deleted.state === "blocked") {
+      const motivos = [
+        deleted.laudosCount > 0 && `${deleted.laudosCount} laudo(s) de certificação`,
+        deleted.cabosCount > 0 && `${deleted.cabosCount} registro(s) de cabeamento`,
+      ].filter(Boolean);
+      return res.status(409).json({ mensagem: `Não é possível excluir: este ponto possui ${motivos.join(" e ")} associados.` });
+    }
     return res.status(204).end();
   } catch (error) {
     return responderErro(res, error, "excluir");

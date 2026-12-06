@@ -11,7 +11,8 @@ export type EntidadeHistorico =
   | "dispositivo"
   | "teste"
   | "topologia"
-  | "etiqueta_modelo";
+  | "etiqueta_modelo"
+  | "cabeamento";
 
 export type AcaoHistorico = "criar" | "editar" | "excluir" | "desativar" | "layout";
 

@@ -4,10 +4,10 @@ export interface PontoAdmin {
   id: string; // código do ponto (ex: PT-001): identifica o ponto e é a referência usada pelos laudos
   dbId?: string;
   localId: string | null;
-  patchPanelId: string;
-  portaPP: number;
-  switchId: string;
-  portaSW: number;
+  patchPanelId: string | null;
+  portaPP: number | null;
+  switchId: string | null;
+  portaSW: number | null;
   categoria: string;
   status: Status;
   ativo?: boolean;
