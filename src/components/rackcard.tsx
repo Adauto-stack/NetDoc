@@ -102,7 +102,7 @@ function RackCard({ nome, local, tamanhoU, temperatura, equipamentos, ativo }: R
                   {!item.ativo && " · Inativo"}
                 </p>
               </div>
-              <span className="shrink-0 text-xs text-muted-foreground">{item.portas} portas</span>
+              {item.portas > 0 && <span className="shrink-0 text-xs text-muted-foreground">{item.portas} portas</span>}
             </li>
           ))}
         </ul>

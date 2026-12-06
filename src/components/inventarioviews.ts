@@ -52,7 +52,7 @@ export interface SwitchView {
 export interface EquipamentoDoRack {
   id: string;
   nome: string;
-  tipo: "Switch" | "Patch panel";
+  tipo: "Switch" | "Patch panel" | "Servidor";
   detalhe: string;
   portas: number;
   rackPosicaoU: number | null;
@@ -149,7 +149,7 @@ function localDoRack(rackId: string, racks: RackRegistro[], locais: LocalRegistr
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
 export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): VisoesDoInventario {
-  const { locais, racks: racksCadastros, pontos, switches, patchPanels } = dados;
+  const { locais, racks: racksCadastros, pontos, switches, patchPanels, dispositivos = [] } = dados;
 
   const nomePatchPanel = (id: string) => patchPanels.find((p) => p.id === id)?.nome ?? id;
   const nomeSwitch = (id: string) => switches.find((s) => s.id === id)?.nome ?? id;
@@ -222,6 +222,18 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
         .map((p): EquipamentoDoRack => ({
           id: p.id, nome: p.nome, tipo: "Patch panel", detalhe: p.categoria, portas: p.portasTotal,
           rackPosicaoU: p.rackPosicaoU, alturaU: p.alturaU, ativo: p.ativo !== false,
+        })),
+      ...dispositivos
+        .filter((dispositivo) => dispositivo.tipo === "Servidor" && dispositivo.rackId === rack.id)
+        .map((dispositivo): EquipamentoDoRack => ({
+          id: `dispositivo-${dispositivo.id}`,
+          nome: dispositivo.identificacao,
+          tipo: "Servidor",
+          detalhe: "Equipamento final",
+          portas: 0,
+          rackPosicaoU: dispositivo.rackPosicaoU,
+          alturaU: dispositivo.alturaU,
+          ativo: dispositivo.ativo !== false,
         })),
     ],
   }));

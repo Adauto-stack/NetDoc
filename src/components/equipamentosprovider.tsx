@@ -3,7 +3,7 @@ import { EquipamentosCtx, type EquipamentosContexto } from "./equipamentoscontex
 import type { SwitchAdmin } from "./switchesadmindata";
 import type { PatchPanelAdmin } from "./patchpanelsadmindata";
 import type { PontoAdmin } from "./pontosadmindata";
-import type { TesteCertificacaoRegistro } from "./infraestruturaservice";
+import type { DispositivoRegistro, TesteCertificacaoRegistro } from "./infraestruturaservice";
 import type { SwitchStatus } from "./switchdata";
 import { STATUS_DE_PONTO } from "./pontosadmindata";
 import {
@@ -45,6 +45,7 @@ function mapearDados(dados: DadosTopologia) {
   return {
     locais: dados.locais,
     racks: dados.racks,
+    dispositivos: dados.dispositivos,
     switches: dados.switches.map((item): SwitchAdmin => ({
       id: item.id,
       nome: item.nome,
@@ -90,6 +91,7 @@ function mensagemErro(error: unknown, fallback: string) {
 export function EquipamentosProvider({ children }: { children: ReactNode }) {
   const [locais, setLocais] = useState<LocalRegistro[]>([]);
   const [racks, setRacks] = useState<RackRegistro[]>([]);
+  const [dispositivos, setDispositivos] = useState<DispositivoRegistro[]>([]);
   const [switches, setSwitches] = useState<SwitchAdmin[]>([]);
   const [patchPanels, setPatchPanels] = useState<PatchPanelAdmin[]>([]);
   const [pontos, setPontos] = useState<PontoAdmin[]>([]);
@@ -101,6 +103,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
     const dados = mapearDados(resposta);
     setLocais(dados.locais);
     setRacks(dados.racks);
+    setDispositivos(dados.dispositivos);
     setSwitches(dados.switches);
     setPatchPanels(dados.patchPanels);
     setPontos(dados.pontos);
@@ -237,6 +240,7 @@ export function EquipamentosProvider({ children }: { children: ReactNode }) {
   const valor: EquipamentosContexto = {
     locais,
     racks,
+    dispositivos,
     switches,
     patchPanels,
     pontos,

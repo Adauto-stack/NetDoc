@@ -17,7 +17,7 @@ const entidades: Record<string, DefinicaoEntidade> = {
   switch: { tabela: "switches", chave: "id", colunas: ["id", "nome", "modelo", "rack_id", "ip", "uplink", "portas_total", "rack_posicao_u", "altura_u", "status", "criado_em", "ativo"] },
   patch_panel: { tabela: "patch_panels", chave: "id", colunas: ["id", "nome", "rack_id", "portas_total", "rack_posicao_u", "altura_u", "categoria", "criado_em", "ativo"] },
   ponto_rede: { tabela: "pontos_rede", chave: "id", colunas: ["id", "nome", "local_id", "patch_panel_id", "porta_pp", "switch_id", "porta_sw", "categoria", "status", "criado_em", "ativo"] },
-  dispositivo: { tabela: "dispositivos", chave: "id", colunas: ["id", "identificacao", "categoria", "tipo", "local_id", "ponto_rede_id", "status", "criado_em", "atualizado_em", "ativo"] },
+  dispositivo: { tabela: "dispositivos", chave: "id", colunas: ["id", "identificacao", "categoria", "tipo", "local_id", "rack_id", "rack_posicao_u", "altura_u", "ponto_rede_id", "status", "criado_em", "atualizado_em", "ativo"] },
   teste: { tabela: "testes_certificacao", chave: "id", colunas: ["id", "laudo", "ponto_id", "norma", "next_db", "atenuacao_db", "data_teste", "tecnico", "resultado", "criado_em"] },
   topologia: { tabela: "topologia_layout", chave: "id", colunas: ["id", "posicoes", "atualizado_por", "atualizado_em"] },
   etiqueta_modelo: { tabela: "etiqueta_modelos", chave: "id", colunas: ["id", "nome", "largura_mm", "altura_mm", "criado_por", "criado_em", "atualizado_por", "atualizado_em"] },
@@ -27,11 +27,39 @@ function identificadorSql(valor: string) {
   return `"${valor.replaceAll('"', '""')}"`;
 }
 
+function completarSnapshot(entidade: DefinicaoEntidade, snapshot: Record<string, unknown>) {
+  if (entidade.tabela !== "dispositivos") return snapshot;
+  const completo = { ...snapshot };
+  if (!Object.hasOwn(completo, "rack_id")) completo.rack_id = null;
+  if (!Object.hasOwn(completo, "rack_posicao_u")) completo.rack_posicao_u = null;
+  if (!Object.hasOwn(completo, "altura_u")) completo.altura_u = 1;
+  return completo;
+}
+
+function jsonEstavel(valor: unknown): unknown {
+  if (Array.isArray(valor)) return valor.map(jsonEstavel);
+  if (typeof valor === "object" && valor !== null) {
+    return Object.fromEntries(
+      Object.entries(valor).sort(([a], [b]) => a.localeCompare(b)).map(([chave, item]) => [chave, jsonEstavel(item)]),
+    );
+  }
+  return valor;
+}
+
+function snapshotsIguais(
+  atual: Record<string, unknown>,
+  esperado: Record<string, unknown>,
+  entidade: DefinicaoEntidade,
+) {
+  return JSON.stringify(jsonEstavel(atual)) === JSON.stringify(jsonEstavel(completarSnapshot(entidade, esperado)));
+}
+
 async function inserirSnapshot(
   client: PoolClient,
   entidade: DefinicaoEntidade,
   snapshot: Record<string, unknown>,
 ) {
+  snapshot = completarSnapshot(entidade, snapshot);
   const colunas = entidade.colunas.filter((coluna) => Object.hasOwn(snapshot, coluna));
   if (colunas.length !== entidade.colunas.length) throw new Error("O snapshot está incompleto para restaurar o registro.");
   const nomes = colunas.map(identificadorSql).join(", ");
@@ -50,12 +78,13 @@ async function verificarSnapshots(
   if (!Array.isArray(snapshots)) return false;
   for (const snapshot of snapshots) {
     if (typeof snapshot !== "object" || snapshot === null || !("id" in snapshot)) return false;
+    const snapshotCompleto = completarSnapshot(entidade, snapshot as Record<string, unknown>);
     const result = await client.query(
       `SELECT to_jsonb(t) = $2::jsonb AS igual
        FROM public.${entidade.tabela} t
        WHERE t.${identificadorSql(entidade.chave)} = $1
        FOR UPDATE`,
-      [snapshot.id, JSON.stringify(snapshot)],
+      [snapshot.id, JSON.stringify(snapshotCompleto)],
     );
     if (!result.rows[0]?.igual) return false;
   }
@@ -140,7 +169,7 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
     if (history.acao === "desativar" && history.entidade === "local") {
       const after = history.depois as Record<string, unknown> | null;
       const before = history.antes as Record<string, unknown> | null;
-      if (!current || !after || !before || JSON.stringify(current) !== JSON.stringify(after)) {
+      if (!current || !after || !before || !snapshotsIguais(current, after, entity)) {
         await client.query("ROLLBACK");
         return res.status(409).json({ mensagem: "O local foi alterado depois desta ação; não é seguro desfazê-la." });
       }
@@ -219,7 +248,7 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
       await restaurarVinculos("dispositivos", before.dispositivos, ["ativo"]);
     } else if (history.acao === "criar" || history.acao === "layout" && history.antes === null) {
       const after = history.depois as Record<string, unknown> | null;
-      if (!current || !after || JSON.stringify(current) !== JSON.stringify(after)) {
+      if (!current || !after || !snapshotsIguais(current, after, entity)) {
         await client.query("ROLLBACK");
         return res.status(409).json({ mensagem: "O registro foi alterado depois desta ação; não é seguro removê-lo." });
       }
@@ -230,7 +259,7 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
     } else if (history.acao === "editar" || history.acao === "layout") {
       const before = history.antes as Record<string, unknown> | null;
       const after = history.depois as Record<string, unknown> | null;
-      if (!current || !before || !after || JSON.stringify(current) !== JSON.stringify(after)) {
+      if (!current || !before || !after || !snapshotsIguais(current, after, entity)) {
         await client.query("ROLLBACK");
         return res.status(409).json({ mensagem: "O registro foi alterado depois desta ação; não é seguro restaurar a versão anterior." });
       }
@@ -241,7 +270,7 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
       await client.query(
         `UPDATE public.${entity.tabela} t SET ${sets}
          WHERE t.${keyColumn} = $2 AND to_jsonb(t) = $3::jsonb`,
-        [JSON.stringify(before), entity.chave === "id" && history.entidade !== "topologia" ? key : history.entidade === "topologia" ? true : key, JSON.stringify(after)],
+        [JSON.stringify(completarSnapshot(entity, before)), entity.chave === "id" && history.entidade !== "topologia" ? key : history.entidade === "topologia" ? true : key, JSON.stringify(completarSnapshot(entity, after))],
       );
     } else if (history.acao === "excluir") {
       if (current) {

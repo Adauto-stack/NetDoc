@@ -551,6 +551,9 @@ create table dispositivos (
   categoria       text not null check (categoria in ('final', 'rede')),
   tipo            text not null,
   local_id        bigint references locais(id) on delete set null,
+  rack_id         bigint references racks(id) on delete set null,
+  rack_posicao_u  integer check (rack_posicao_u is null or (rack_id is not null and rack_posicao_u >= 1)),
+  altura_u        integer not null default 1 check (altura_u between 1 and 48),
   ponto_rede_id   bigint references pontos_rede(id) on delete set null,
   status          text not null default 'Ativo'
                   check (status in ('Ativo', 'Inativo', 'Manutenção')),
@@ -560,12 +563,184 @@ create table dispositivos (
   constraint dispositivos_tipo_categoria_check check (
     (categoria = 'final' and tipo in ('Computador', 'Impressora', 'Servidor', 'Outro'))
     or (categoria = 'rede' and tipo in ('Access Point', 'Roteador', 'Outro'))
-  )
+  ),
+  constraint dispositivos_rack_servidor_check
+    check (
+      (categoria = 'final' and tipo = 'Servidor')
+      or (rack_id is null and rack_posicao_u is null and altura_u = 1)
+    )
 );
 
 create index idx_dispositivos_local on dispositivos (local_id);
 create index idx_dispositivos_ponto_rede on dispositivos (ponto_rede_id)
   where ponto_rede_id is not null;
+create index idx_dispositivos_rack on dispositivos (rack_id)
+  where rack_id is not null;
+
+create or replace function public.limpar_posicao_servidor_sem_rack()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.rack_id is null then
+    new.rack_posicao_u := null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_limpar_posicao_servidor_sem_rack
+before insert or update of rack_id on dispositivos
+for each row
+execute function public.limpar_posicao_servidor_sem_rack();
+
+create or replace function public.validar_ocupacao_u_equipamento()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  total_u integer;
+  conflito boolean;
+  nome_equipamento text;
+begin
+  select tamanho_u into total_u
+  from public.racks
+  where id = new.rack_id
+  for update;
+
+  if total_u is null then
+    raise exception 'Rack não encontrado para validar a ocupação em U.'
+      using errcode = '23503';
+  end if;
+
+  if new.altura_u > total_u then
+    raise exception 'RACK_U: a altura de %U excede a capacidade de %U do rack.',
+      new.altura_u, total_u
+      using errcode = '23514';
+  end if;
+
+  if new.rack_posicao_u is null then
+    return new;
+  end if;
+
+  nome_equipamento := coalesce(to_jsonb(new)->>'nome', to_jsonb(new)->>'identificacao');
+  if new.rack_posicao_u > total_u or new.rack_posicao_u - new.altura_u + 1 < 1 then
+    raise exception 'RACK_U: % ocupa U% até U%, fora da capacidade de %U do rack.',
+      nome_equipamento, new.rack_posicao_u, new.rack_posicao_u - new.altura_u + 1, total_u
+      using errcode = '23514';
+  end if;
+
+  if tg_table_name = 'switches' then
+    select exists (
+      select 1 from public.switches s
+      where s.rack_id = new.rack_id and s.id <> new.id and s.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= s.rack_posicao_u
+        and s.rack_posicao_u - s.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.patch_panels p
+      where p.rack_id = new.rack_id and p.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= p.rack_posicao_u
+        and p.rack_posicao_u - p.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.dispositivos d
+      where d.rack_id = new.rack_id and d.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= d.rack_posicao_u
+        and d.rack_posicao_u - d.altura_u + 1 <= new.rack_posicao_u
+    ) into conflito;
+  elsif tg_table_name = 'patch_panels' then
+    select exists (
+      select 1 from public.patch_panels p
+      where p.rack_id = new.rack_id and p.id <> new.id and p.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= p.rack_posicao_u
+        and p.rack_posicao_u - p.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.switches s
+      where s.rack_id = new.rack_id and s.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= s.rack_posicao_u
+        and s.rack_posicao_u - s.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.dispositivos d
+      where d.rack_id = new.rack_id and d.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= d.rack_posicao_u
+        and d.rack_posicao_u - d.altura_u + 1 <= new.rack_posicao_u
+    ) into conflito;
+  else
+    select exists (
+      select 1 from public.dispositivos d
+      where d.rack_id = new.rack_id and d.id <> new.id and d.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= d.rack_posicao_u
+        and d.rack_posicao_u - d.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.switches s
+      where s.rack_id = new.rack_id and s.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= s.rack_posicao_u
+        and s.rack_posicao_u - s.altura_u + 1 <= new.rack_posicao_u
+      union all
+      select 1 from public.patch_panels p
+      where p.rack_id = new.rack_id and p.rack_posicao_u is not null
+        and new.rack_posicao_u - new.altura_u + 1 <= p.rack_posicao_u
+        and p.rack_posicao_u - p.altura_u + 1 <= new.rack_posicao_u
+    ) into conflito;
+  end if;
+
+  if conflito then
+    raise exception 'RACK_U: a faixa U%–U% já está ocupada por outro equipamento.',
+      new.rack_posicao_u, new.rack_posicao_u - new.altura_u + 1
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.validar_reducao_tamanho_rack()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  fora_da_capacidade text;
+begin
+  if new.tamanho_u = old.tamanho_u then
+    return new;
+  end if;
+
+  select string_agg(equipamento, ', ') into fora_da_capacidade
+  from (
+    select 'Switch ' || nome || ' (' ||
+      case when rack_posicao_u is null then 'sem posição' else 'U' || rack_posicao_u end ||
+      ', ' || altura_u || 'U)' as equipamento
+    from public.switches
+    where rack_id = old.id and (rack_posicao_u > new.tamanho_u or altura_u > new.tamanho_u)
+    union all
+    select 'Patch panel ' || nome || ' (' ||
+      case when rack_posicao_u is null then 'sem posição' else 'U' || rack_posicao_u end ||
+      ', ' || altura_u || 'U)'
+    from public.patch_panels
+    where rack_id = old.id and (rack_posicao_u > new.tamanho_u or altura_u > new.tamanho_u)
+    union all
+    select 'Servidor ' || identificacao || ' (' ||
+      case when rack_posicao_u is null then 'sem posição' else 'U' || rack_posicao_u end ||
+      ', ' || altura_u || 'U)'
+    from public.dispositivos
+    where rack_id = old.id and (rack_posicao_u > new.tamanho_u or altura_u > new.tamanho_u)
+  ) instalados;
+
+  if fora_da_capacidade is not null then
+    raise exception 'RACK_U: o novo tamanho de %U deixaria fora da capacidade: %.',
+      new.tamanho_u, fora_da_capacidade
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_validar_ocupacao_u_dispositivo
+before insert or update of rack_id, rack_posicao_u, altura_u on public.dispositivos
+for each row
+when (new.rack_id is not null)
+execute function public.validar_ocupacao_u_equipamento();
 
 create table topologia_layout (
   id              boolean primary key default true check (id),

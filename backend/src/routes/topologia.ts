@@ -48,11 +48,16 @@ router.get("/", async (_req, res) => {
       ),
       pool.query(
         `SELECT d.id::text, d.identificacao, d.categoria, d.tipo,
-          CASE WHEN l.ativo THEN d.local_id::text END AS "localId",
+          CASE WHEN d.rack_id IS NOT NULL THEN CASE WHEN lr.ativo THEN r.local_id::text END
+            WHEN l.ativo THEN d.local_id::text END AS "localId",
+          d.rack_id::text AS "rackId", r.nome AS "rackNome",
+          d.rack_posicao_u AS "rackPosicaoU", d.altura_u AS "alturaU",
           d.ponto_rede_id::text AS "pontoId",
           p.nome AS "pontoNome", s.nome AS "switchNome", p.porta_sw AS "portaSW", d.status, d.ativo
          FROM dispositivos d
          LEFT JOIN locais l ON l.id = d.local_id AND l.ativo = true
+         LEFT JOIN racks r ON r.id = d.rack_id
+         LEFT JOIN locais lr ON lr.id = r.local_id
          LEFT JOIN pontos_rede p ON p.id = d.ponto_rede_id
          LEFT JOIN switches s ON s.id = p.switch_id
          ORDER BY d.identificacao`,

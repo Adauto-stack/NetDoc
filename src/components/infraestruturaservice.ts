@@ -61,6 +61,10 @@ export interface DispositivoRegistro {
   categoria: "final" | "rede";
   tipo: string;
   localId: string | null;
+  rackId: string | null;
+  rackNome: string | null;
+  rackPosicaoU: number | null;
+  alturaU: number;
   pontoId: string | null;
   pontoNome: string | null;
   switchNome: string | null;
@@ -182,7 +186,7 @@ export function listarDispositivos() {
 }
 
 export function salvarDispositivo(
-  dados: Omit<DispositivoRegistro, "id" | "pontoNome" | "switchNome" | "portaSW">,
+  dados: Omit<DispositivoRegistro, "id" | "rackNome" | "pontoNome" | "switchNome" | "portaSW">,
   id?: string,
 ) {
   return requisicao<DispositivoRegistro>(

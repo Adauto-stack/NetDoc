@@ -3,7 +3,7 @@ import type { SwitchAdmin, DadosSwitch } from "./switchesadmindata";
 import type { PatchPanelAdmin, DadosPatchPanel } from "./patchpanelsadmindata";
 import type { PontoAdmin } from "./pontosadmindata";
 import type { ModoDeSalvar, Resultado } from "./equipamentosregra";
-import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
+import type { DispositivoRegistro, LocalRegistro, RackRegistro } from "./infraestruturaservice";
 import type { TesteCertificacaoRegistro } from "./infraestruturaservice";
 
 // Inventário compartilhado: switches, patch panels e pontos de rede.
@@ -11,6 +11,7 @@ import type { TesteCertificacaoRegistro } from "./infraestruturaservice";
 export interface EquipamentosContexto {
   locais: LocalRegistro[];
   racks: RackRegistro[];
+  dispositivos: DispositivoRegistro[];
   switches: SwitchAdmin[];
   patchPanels: PatchPanelAdmin[];
   pontos: PontoAdmin[];

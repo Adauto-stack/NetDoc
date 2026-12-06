@@ -353,11 +353,25 @@ function Topologia() {
             position: { x: 1720, y: cursorY + dispositivoStep * (index + 0.5) },
             data: {
               titulo: dispositivo.identificacao,
-              subtitulo: `${dispositivo.tipo} · ${resumoPonto}`,
+              subtitulo: `${dispositivo.tipo}${dispositivo.rackId
+                ? ` · ${dispositivo.rackNome ?? "Rack"} · ${dispositivo.rackPosicaoU == null ? "posição não definida" : `U${dispositivo.rackPosicaoU} · ${dispositivo.alturaU}U`}`
+                : ` · ${resumoPonto}`}`,
               tipo: "dispositivo",
               aoSelecionar: () => setSelecionado({ tipo: "dispositivo", id: dispositivo.id }),
             },
           });
+          const rackAssociado = dados.racks.find((rack) => rack.id === dispositivo.rackId);
+          if (rackAssociado) {
+            arestas.push({
+              id: `rack-${rackAssociado.id}-dispositivo-${dispositivo.id}`,
+              source: `rack:${rackAssociado.id}`,
+              target: dispositivoNodeId,
+              label: "Instalado no rack",
+              type: "smoothstep",
+              style: { stroke: "#a78bfa", strokeWidth: 1.25 },
+              labelStyle: { fill: "#a78bfa", fontSize: 11 },
+            });
+          }
           if (ponto) {
             arestas.push({
               id: `ponto-${ponto.id}-dispositivo-${dispositivo.id}`,
@@ -369,7 +383,7 @@ function Topologia() {
               style: { stroke: "#34d399", strokeWidth: 1.5 },
               labelStyle: { fill: "#34d399", fontSize: 11 },
             });
-          } else {
+          } else if (!rackAssociado) {
             arestas.push({
               id: `${localNodeId}-${dispositivoNodeId}`,
               source: localNodeId,
@@ -599,6 +613,7 @@ function Topologia() {
       const equipamentos = [
         ...dados.switches.filter((item) => item.rackId === id).map((item) => item.nome),
         ...dados.patchPanels.filter((item) => item.rackId === id).map((item) => item.nome),
+        ...dados.dispositivos.filter((item) => item.rackId === id).map((item) => item.identificacao),
       ];
       return {
         titulo: rack.nome,
@@ -658,6 +673,10 @@ function Topologia() {
           ["Switch e porta", dispositivo.switchNome && dispositivo.portaSW != null
             ? `${dispositivo.switchNome} · porta ${dispositivo.portaSW}`
             : "Não documentados"],
+          ["Rack", dispositivo.rackNome ?? "Não associado"],
+          ["Posição no rack", dispositivo.rackId
+            ? `${dispositivo.rackPosicaoU == null ? "Não definida" : `U${dispositivo.rackPosicaoU}`} · ${dispositivo.alturaU}U`
+            : `${dispositivo.alturaU}U · não instalado em rack`],
           ["Endereço IP", "Não informado"],
           ["Status", dispositivo.status],
         ],

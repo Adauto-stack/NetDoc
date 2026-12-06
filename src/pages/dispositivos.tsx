@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Cable, Laptop, Pencil, Plus, Router, Save, Trash2, X } from "lucide-react";
+import { Cable, Laptop, Pencil, Plus, Router, Save, Server, Trash2, X } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -33,6 +33,9 @@ interface FormularioDispositivo {
   tipo: string;
   localId: string;
   pontoId: string;
+  rackId: string;
+  rackPosicaoU: string;
+  alturaU: string;
   status: string;
 }
 
@@ -42,13 +45,16 @@ const FORMULARIO_VAZIO: FormularioDispositivo = {
   tipo: TIPOS.final[0],
   localId: "",
   pontoId: "",
+  rackId: "",
+  rackPosicaoU: "",
+  alturaU: "1",
   status: STATUS[0],
 };
 
 function Dispositivos() {
   const { usuario } = useAuth();
   const podeEditar = usuario?.cargo === "administrador" || usuario?.cargo === "gerente";
-  const { locais, pontos, switches } = useEquipamentos();
+  const { locais, pontos, switches, racks, recarregar } = useEquipamentos();
   const locaisAtivos = locais.filter((local) => local.ativo !== false);
   const [dispositivos, setDispositivos] = useState<DispositivoRegistro[]>([]);
   const [filtro, setFiltro] = useState<FiltroDispositivo>("todos");
@@ -108,6 +114,9 @@ function Dispositivos() {
       tipo: dispositivo.tipo,
       localId: dispositivo.localId ?? "",
       pontoId: dispositivo.pontoId ?? "",
+      rackId: dispositivo.rackId ?? "",
+      rackPosicaoU: dispositivo.rackPosicaoU == null ? "" : String(dispositivo.rackPosicaoU),
+      alturaU: String(dispositivo.alturaU),
       status: dispositivo.status,
     });
     setEditandoId(dispositivo.id);
@@ -134,9 +143,12 @@ function Dispositivos() {
         tipo: formulario.tipo,
         localId: formulario.localId,
         pontoId: formulario.pontoId || null,
+        rackId: formulario.rackId || null,
+        rackPosicaoU: formulario.rackPosicaoU ? Number(formulario.rackPosicaoU) : null,
+        alturaU: Number(formulario.alturaU),
         status: formulario.status,
       }, editandoId ?? undefined);
-      await carregar();
+      await Promise.all([carregar(), recarregar()]);
       cancelarEdicao();
       setSucesso(editandoId ? "Dispositivo atualizado." : "Dispositivo cadastrado.");
     } catch (error) {
@@ -152,7 +164,7 @@ function Dispositivos() {
     setSucesso(null);
     try {
       await excluirDispositivo(dispositivo.id);
-      await carregar();
+      await Promise.all([carregar(), recarregar()]);
       setSucesso("Dispositivo excluído.");
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível excluir o dispositivo.");
@@ -162,6 +174,9 @@ function Dispositivos() {
   const dispositivosFiltrados = filtro === "todos"
     ? dispositivos
     : dispositivos.filter((item) => item.categoria === filtro);
+  const ehServidor = formulario.categoria === "final" && formulario.tipo === "Servidor";
+  const rackSelecionado = racks.find((rack) => rack.id === formulario.rackId);
+  const capacidadeRack = rackSelecionado?.tamanhoU ?? 48;
   const pontosDoLocal = pontos.filter((ponto) => ponto.localId === formulario.localId && ponto.ativo !== false);
 
   return (
@@ -183,7 +198,14 @@ function Dispositivos() {
                   value={formulario.categoria}
                   onChange={(event) => {
                     const categoria = event.target.value as CategoriaDispositivo;
-                    setFormulario((atual) => ({ ...atual, categoria, tipo: TIPOS[categoria][0] }));
+                    setFormulario((atual) => ({
+                      ...atual,
+                      categoria,
+                      tipo: TIPOS[categoria][0],
+                      rackId: "",
+                      rackPosicaoU: "",
+                      alturaU: "1",
+                    }));
                   }}
                 >
                   <option value="final">Equipamento final</option>
@@ -196,7 +218,13 @@ function Dispositivos() {
                 <select
                   className={CLASSE_CAMPO}
                   value={formulario.tipo}
-                  onChange={(event) => setFormulario((atual) => ({ ...atual, tipo: event.target.value }))}
+                  onChange={(event) => setFormulario((atual) => ({
+                    ...atual,
+                    tipo: event.target.value,
+                    rackId: "",
+                    rackPosicaoU: "",
+                    alturaU: "1",
+                  }))}
                 >
                   {TIPOS[formulario.categoria].map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
                 </select>
@@ -214,18 +242,97 @@ function Dispositivos() {
                 />
               </label>
 
-              <label className="space-y-1.5 text-sm">
-                <span>Local</span>
-                <select
-                  required
-                  className={CLASSE_CAMPO}
-                  value={formulario.localId}
-                  onChange={(event) => setFormulario((atual) => ({ ...atual, localId: event.target.value, pontoId: "" }))}
-                >
-                  <option value="">Selecione um local</option>
-                  {locaisAtivos.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.andar}</option>)}
-                </select>
-              </label>
+              {ehServidor && (
+                <label className="space-y-1.5 text-sm">
+                  <span>Rack (opcional)</span>
+                  <select
+                    className={CLASSE_CAMPO}
+                    value={formulario.rackId}
+                    onChange={(event) => {
+                      const rackId = event.target.value;
+                      const rack = racks.find((item) => item.id === rackId);
+                      setFormulario((atual) => ({
+                        ...atual,
+                        rackId,
+                        rackPosicaoU: "",
+                        alturaU: String(Math.min(Number(atual.alturaU), rack?.tamanhoU ?? 48)),
+                        localId: rack?.localId ?? "",
+                        pontoId: "",
+                      }));
+                    }}
+                  >
+                    <option value="">Sem rack associado</option>
+                    {racks
+                      .filter((rack) => rack.ativo !== false || rack.id === formulario.rackId)
+                      .map((rack) => (
+                        <option key={rack.id} value={rack.id}>
+                          {rack.nome} · {rack.tamanhoU}U · {locais.find((local) => local.id === rack.localId)?.nome ?? "Não Atribuído"}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+
+              {ehServidor && formulario.rackId && (
+                <label className="space-y-1.5 text-sm">
+                  <span>Posição superior (U)</span>
+                  <select
+                    className={CLASSE_CAMPO}
+                    value={formulario.rackPosicaoU}
+                    onChange={(event) => setFormulario((atual) => ({ ...atual, rackPosicaoU: event.target.value }))}
+                  >
+                    <option value="">Sem posição definida</option>
+                    {Array.from({ length: capacidadeRack }, (_, index) => capacidadeRack - index).map((unidade) => (
+                      <option key={unidade} value={unidade}>U{unidade}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {ehServidor && (
+                <>
+                  <label className="space-y-1.5 text-sm">
+                    <span>Altura do servidor (U)</span>
+                    <select
+                      className={CLASSE_CAMPO}
+                      value={formulario.alturaU}
+                      onChange={(event) => setFormulario((atual) => ({ ...atual, alturaU: event.target.value }))}
+                    >
+                      {Array.from({ length: capacidadeRack }, (_, index) => index + 1).map((unidade) => (
+                        <option key={unidade} value={unidade}>{unidade}U</option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Se associado a um rack, a posição indica a unidade superior ocupada. A altura deve caber no rack e não conflitar com outro equipamento.
+                  </p>
+                </>
+              )}
+
+              {(!ehServidor || !formulario.rackId) ? (
+                <label className="space-y-1.5 text-sm">
+                  <span>Local</span>
+                  <select
+                    required
+                    className={CLASSE_CAMPO}
+                    value={formulario.localId}
+                    onChange={(event) => setFormulario((atual) => ({ ...atual, localId: event.target.value, pontoId: "" }))}
+                  >
+                    <option value="">Selecione um local</option>
+                    {locaisAtivos.map((local) => <option key={local.id} value={local.id}>{local.nome} · {local.andar}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <div className="space-y-1.5 text-sm">
+                  <span className="block">Local do servidor</span>
+                  <p className="rounded-md border border-input bg-muted/40 px-3 py-2">
+                    {locais.find((local) => local.id === formulario.localId)?.nome ?? "Não Atribuído"}
+                    {locais.find((local) => local.id === formulario.localId)?.andar
+                      ? ` · ${locais.find((local) => local.id === formulario.localId)?.andar}`
+                      : " · definido pelo rack"}
+                  </p>
+                </div>
+              )}
 
               <label className="space-y-1.5 text-sm">
                 <span>Ponto de rede conectado (opcional)</span>
@@ -257,11 +364,11 @@ function Dispositivos() {
                 </select>
               </label>
 
-              {locaisAtivos.length === 0 && (
+              {locaisAtivos.length === 0 && !(ehServidor && formulario.rackId) && (
                 <p className="text-sm text-amber-700 sm:col-span-2">Cadastre um local em Configurações → Infraestrutura antes de adicionar dispositivos.</p>
               )}
               <div className="flex gap-2 sm:col-span-2">
-                <Button type="submit" disabled={salvando || locaisAtivos.length === 0}>
+                <Button type="submit" disabled={salvando || (locaisAtivos.length === 0 && !(ehServidor && formulario.rackId))}>
                   <Save size={16} /> {salvando ? "Salvando..." : "Salvar"}
                 </Button>
                 <Button type="button" variant="outline" onClick={cancelarEdicao}>
@@ -309,6 +416,7 @@ function Dispositivos() {
                   <th className="py-3 pr-4 font-medium">Identificação</th>
                   <th className="py-3 pr-4 font-medium">Tipo</th>
                   <th className="py-3 pr-4 font-medium">Local</th>
+                  <th className="py-3 pr-4 font-medium">Rack / U</th>
                   <th className="py-3 pr-4 font-medium">Ponto de rede</th>
                   <th className="py-3 pr-4 font-medium">Porta do switch</th>
                   <th className="py-3 pr-4 font-medium">Status</th>
@@ -320,12 +428,21 @@ function Dispositivos() {
                   <tr key={dispositivo.id} className={`border-b last:border-0 hover:bg-muted/40 ${dispositivo.ativo === false ? "bg-muted/40 text-muted-foreground" : ""}`}>
                     <td className="py-3 pr-4">
                       <span className="flex items-center gap-2 font-medium">
-                        {dispositivo.categoria === "rede" ? <Router size={15} className="text-cyan-600" /> : <Laptop size={15} className="text-blue-600" />}
+                        {dispositivo.tipo === "Servidor"
+                          ? <Server size={15} className="text-violet-600" />
+                          : dispositivo.categoria === "rede"
+                            ? <Router size={15} className="text-cyan-600" />
+                            : <Laptop size={15} className="text-blue-600" />}
                         {dispositivo.identificacao}{dispositivo.ativo === false && <span className="text-xs font-normal text-muted-foreground">· Inativo</span>}
                       </span>
                     </td>
                     <td className="py-3 pr-4">{dispositivo.tipo}</td>
                     <td className="py-3 pr-4">{locais.find((local) => local.id === dispositivo.localId)?.nome ?? "Não Atribuído"}</td>
+                    <td className="py-3 pr-4">
+                      {dispositivo.rackNome
+                        ? `${dispositivo.rackNome} · ${dispositivo.rackPosicaoU == null ? "Posição não definida" : `U${dispositivo.rackPosicaoU}`} · ${dispositivo.alturaU}U`
+                        : dispositivo.tipo === "Servidor" ? `Sem rack · ${dispositivo.alturaU}U` : "Não associado"}
+                    </td>
                     <td className="py-3 pr-4">{dispositivo.pontoNome ?? "Não associado"}</td>
                     <td className="py-3 pr-4">
                       {dispositivo.switchNome && dispositivo.portaSW != null
@@ -349,7 +466,7 @@ function Dispositivos() {
                 ))}
                 {!dispositivosFiltrados.length && (
                   <tr>
-                    <td colSpan={podeEditar ? 7 : 6} className="py-8 text-center text-muted-foreground">
+                    <td colSpan={podeEditar ? 8 : 7} className="py-8 text-center text-muted-foreground">
                       <Cable className="mx-auto mb-2 size-5" />
                       Nenhum dispositivo cadastrado nesta categoria.
                     </td>

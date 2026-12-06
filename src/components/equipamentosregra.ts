@@ -1,4 +1,4 @@
-import type { LocalRegistro, RackRegistro } from "./infraestruturaservice";
+import type { DispositivoRegistro, LocalRegistro, RackRegistro } from "./infraestruturaservice";
 import { STATUS_DE_PONTO, type PontoAdmin } from "./pontosadmindata";
 import type { SwitchAdmin, DadosSwitch } from "./switchesadmindata";
 import type { PatchPanelAdmin, DadosPatchPanel } from "./patchpanelsadmindata";
@@ -26,6 +26,7 @@ export const CATEGORIAS = ["Cat5e", "Cat6", "Cat6A"];
 export interface Inventario {
   locais: LocalRegistro[];
   racks: RackRegistro[];
+  dispositivos?: DispositivoRegistro[];
   pontos: PontoAdmin[];
   switches: SwitchAdmin[];
   patchPanels: PatchPanelAdmin[];
