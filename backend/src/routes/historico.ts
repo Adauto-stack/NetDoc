@@ -68,7 +68,7 @@ router.get("/", exigirCargos("administrador", "gerente"), async (_req, res) => {
       `SELECT h.id::text, h.entidade, h.entidade_id AS "entidadeId",
         h.acao, h.descricao, h.usuario_nome AS "usuarioNome",
         h.usuario_cargo AS "usuarioCargo", h.criado_em AS "criadoEm",
-        h.desfeito_em AS "desfeitoEm",
+        h.expira_em AS "expiraEm", h.desfeito_em AS "desfeitoEm",
         (h.desfeito_em IS NULL AND NOT EXISTS (
           SELECT 1 FROM public.historico_acoes mais_novo
           WHERE mais_novo.entidade = h.entidade
@@ -77,6 +77,7 @@ router.get("/", exigirCargos("administrador", "gerente"), async (_req, res) => {
             AND (mais_novo.criado_em, mais_novo.id) > (h.criado_em, h.id)
         )) AS "podeDesfazer"
        FROM public.historico_acoes h
+       WHERE h.expira_em > now()
        ORDER BY h.criado_em DESC, h.id DESC
        LIMIT 500`,
     );
@@ -106,6 +107,10 @@ router.post("/:id/desfazer", exigirCargos("administrador", "gerente"), async (re
     if (history.desfeito_em) {
       await client.query("ROLLBACK");
       return res.status(409).json({ mensagem: "Esta ação já foi desfeita." });
+    }
+    if (new Date(history.expira_em as string | Date).getTime() <= Date.now()) {
+      await client.query("ROLLBACK");
+      return res.status(410).json({ mensagem: "O prazo de 14 dias para desfazer esta ação expirou." });
     }
     const newer = await client.query(
       `SELECT 1 FROM public.historico_acoes

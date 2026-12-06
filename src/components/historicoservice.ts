@@ -7,6 +7,7 @@ export interface AcaoHistorico {
   usuarioNome: string;
   usuarioCargo: "administrador" | "gerente";
   criadoEm: string;
+  expiraEm: string;
   desfeitoEm: string | null;
   podeDesfazer: boolean;
 }

@@ -46,7 +46,11 @@ BEGIN
     WHERE switch_id IN (SELECT id FROM public.switches WHERE rack_id = NEW.id);
   UPDATE public.dispositivos
     SET local_id = NEW.local_id, ativo = atribuir
-    WHERE ponto_rede_id IN (
+    WHERE ponto_rede_id IN (Faixa de temperatura	Cenário na escola	Consequência prática
+18°C a 27°C	Ideal (Sala climatizada)	Funcionamento estável durante todo o ano letivo sem ruído excessivo.
+28°C a 30°C	Aceitável (Ambiente ventilado)	Tolerável para racks escolares com poucos servidores, desde que haja boa circulação de ar.
+31°C a 35°C	Inadequada (Alerta)	Risco de travamento do switch principal e queda do Wi-Fi nas salas de aula.
+Acima de 35°C	Crítica (Rack fechado no calor)	Desligamento automático do servidor da secretaria ou queima de fontes de switches PoE.
       SELECT p.id
       FROM public.pontos_rede p
       JOIN public.switches s ON s.id = p.switch_id

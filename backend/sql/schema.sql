@@ -466,6 +466,7 @@ create table historico_acoes (
   usuario_nome    text not null,
   usuario_cargo   text not null check (usuario_cargo in ('administrador', 'gerente')),
   criado_em       timestamptz not null default now(),
+  expira_em       timestamptz not null default (now() + interval '14 days'),
   desfeito_em     timestamptz,
   desfeito_por    uuid references usuarios(id) on delete set null
 );
@@ -473,10 +474,22 @@ create table historico_acoes (
 create index idx_historico_acoes_criado_em on historico_acoes (criado_em desc);
 create index idx_historico_acoes_entidade
   on historico_acoes (entidade, entidade_id, criado_em desc);
+create index idx_historico_acoes_expiracao on historico_acoes (expira_em);
 
 alter table historico_acoes enable row level security;
 revoke all on table historico_acoes from anon, authenticated;
 revoke all on sequence historico_acoes_id_seq from anon, authenticated;
+
+create extension if not exists pg_cron;
+
+select cron.schedule(
+  'netdocs-expire-history-actions',
+  '20 3 * * *',
+  $job$
+    delete from public.historico_acoes
+    where expira_em <= now();
+  $job$
+);
 
 create table netdoc_bootstrap (
   id            smallint primary key check (id = 1),

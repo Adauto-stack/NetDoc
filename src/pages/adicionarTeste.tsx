@@ -324,8 +324,8 @@ function AdicionarTeste() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="PASS">PASS</SelectItem>
-                      <SelectItem value="FAIL">FAIL</SelectItem>
+                      <SelectItem value="PASS">Aprovado</SelectItem>
+                      <SelectItem value="FAIL">Reprovado</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

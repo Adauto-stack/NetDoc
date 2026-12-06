@@ -22,14 +22,14 @@ function TestesDeCertificacao() {
         <CardInfo
           responsivo
           icon={<CircleCheck size={24} />}
-          tittle="Pass"
+          tittle="Aprovado"
           number={resumo.laudos.aprovados}
           info="laudos aprovados"
         />
         <CardInfo
           responsivo
           icon={<CircleX size={24} />}
-          tittle="Fail"
+          tittle="Reprovado"
           number={resumo.laudos.reprovados}
           info="laudos reprovados"
         />

@@ -11,13 +11,14 @@ const estilos: Record<Resultado, { fundo: string; texto: string; ponto: string }
 
 function ResultadoBadge({ resultado }: ResultadoBadgeProps) {
   const estilo = estilos[resultado];
+  const rotulo = resultado === "PASS" ? "Aprovado" : "Reprovado";
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${estilo.fundo} ${estilo.texto}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${estilo.ponto}`} />
-      {resultado}
+      {rotulo}
     </span>
   );
 }
