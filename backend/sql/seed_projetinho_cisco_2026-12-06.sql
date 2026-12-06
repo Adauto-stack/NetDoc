@@ -1,5 +1,5 @@
 -- Carga idempotente do inventario de projetinho.cisco.luanaaaa01234.pkt.
--- Execute depois da migration 013_racks_8u.sql.
+-- Execute depois das migrations 013_racks_8u.sql e 014_roteadores_em_rack.sql.
 -- Os IPs de gerenciamento dos switches sao demonstrativos.
 -- O schema atual nao possui coluna de IP/modelo para dispositivos finais.
 -- Comprimentos de cabos nao foram informados; por isso nenhum cabo e criado.
@@ -66,7 +66,7 @@ INSERT INTO _nd_seed_racks (nome, chave_local, tamanho_u, criar_se_ausente) VALU
   ('RACK-LEI1', 'LEI1', 8, true),
   ('RACK-LEI2', 'LEI2', 8, true),
   ('RACK-HARDWARE', 'HARDWARE', 8, true),
-  ('RACK-CENTRAL', 'CENTRAL', NULL, false);
+  ('RACK-CENTRAL', 'CENTRAL', 24, true);
 
 INSERT INTO public.racks (nome, local_id, tamanho_u)
 SELECT r.nome, l.id, r.tamanho_u
@@ -95,7 +95,7 @@ BEGIN
 
   IF invalidos IS NOT NULL THEN
     RAISE EXCEPTION
-      'Rack ausente, inativo, em outro local ou com tamanho diferente do esperado: %. Confira RACK-CENTRAL existente e os racks de 8U.',
+      'Rack ausente, inativo, em outro local ou com tamanho diferente do esperado: %. Confira os locais e tamanhos definidos no seed.',
       invalidos;
   END IF;
 END;
@@ -310,7 +310,7 @@ CREATE TEMP TABLE _nd_seed_devices (
 
 INSERT INTO _nd_seed_devices (identificacao, categoria, tipo, chave_local, rack_nome) VALUES
   ('SRV-01', 'final', 'Servidor', 'CENTRAL', 'RACK-CENTRAL'),
-  ('RTR-01', 'rede', 'Roteador', 'CENTRAL', NULL),
+  ('RTR-01', 'rede', 'Roteador', 'CENTRAL', 'RACK-CENTRAL'),
   ('AP-01', 'rede', 'Access Point', 'LEI1', NULL),
   ('AP-02', 'rede', 'Access Point', 'HARDWARE', NULL),
   ('AP-03', 'rede', 'Access Point', 'ADMIN', NULL),

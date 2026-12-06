@@ -52,7 +52,7 @@ export interface SwitchView {
 export interface EquipamentoDoRack {
   id: string;
   nome: string;
-  tipo: "Switch" | "Patch panel" | "Servidor";
+  tipo: "Switch" | "Patch panel" | "Servidor" | "Roteador";
   detalhe: string;
   portas: number;
   rackPosicaoU: number | null;
@@ -228,12 +228,14 @@ export function montarVisoes(dados: Inventario, testes: TesteAdmin[] = []): Viso
           rackPosicaoU: p.rackPosicaoU, alturaU: p.alturaU, ativo: p.ativo !== false,
         })),
       ...dispositivos
-        .filter((dispositivo) => dispositivo.tipo === "Servidor" && dispositivo.rackId === rack.id)
+        .filter((dispositivo): dispositivo is typeof dispositivo & { tipo: "Servidor" | "Roteador" } =>
+          dispositivo.rackId === rack.id &&
+          (dispositivo.tipo === "Servidor" || dispositivo.tipo === "Roteador"))
         .map((dispositivo): EquipamentoDoRack => ({
           id: `dispositivo-${dispositivo.id}`,
           nome: dispositivo.identificacao,
-          tipo: "Servidor",
-          detalhe: "Equipamento final",
+          tipo: dispositivo.tipo,
+          detalhe: dispositivo.tipo === "Servidor" ? "Equipamento final" : "Dispositivo de rede",
           portas: 0,
           rackPosicaoU: dispositivo.rackPosicaoU,
           alturaU: dispositivo.alturaU,

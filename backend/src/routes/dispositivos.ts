@@ -14,6 +14,11 @@ const STATUS = ["Ativo", "Inativo", "Manutenção"];
 
 class ErroValidacaoRelacionamento extends Error {}
 
+function podeSerAssociadoAoRack(categoria: string, tipo: string) {
+  return (categoria === "final" && tipo === "Servidor") ||
+    (categoria === "rede" && tipo === "Roteador");
+}
+
 function idValido(valor: string) {
   return /^[1-9]\d*$/.test(valor) ? valor : null;
 }
@@ -34,6 +39,7 @@ function validar(body: unknown) {
     : Number(dados.rackPosicaoU);
   const alturaU = Number(dados.alturaU ?? 1);
   const status = typeof dados.status === "string" ? dados.status : "";
+  const rackPermitido = categoria !== null && podeSerAssociadoAoRack(categoria, tipo);
 
   if (!identificacao || identificacao.length > 120 || !categoria ||
     !TIPOS[categoria].includes(tipo) ||
@@ -42,12 +48,12 @@ function validar(body: unknown) {
     (dados.pontoId != null && dados.pontoId !== "" && !pontoId) ||
     !Number.isInteger(alturaU) || alturaU < 1 || alturaU > 48 ||
     (rackPosicaoU !== null && (!Number.isInteger(rackPosicaoU) || rackPosicaoU < 1)) ||
-    (rackId !== null && (categoria !== "final" || tipo !== "Servidor")) ||
+    (rackId !== null && !rackPermitido) ||
     (rackId === null && rackPosicaoU !== null) ||
     !STATUS.includes(status)) return null;
 
   if (!localId && !rackId) return null;
-  if (categoria !== "final" || tipo !== "Servidor") {
+  if (!rackPermitido || (categoria === "rede" && tipo === "Roteador" && rackId === null)) {
     if (rackPosicaoU !== null || alturaU !== 1) return null;
   }
 
@@ -93,7 +99,7 @@ async function validarRelacionamentos(
 ) {
   let localId = dados.localId;
   if (dados.rackId) {
-    if (dados.tipo !== "Servidor" || dados.categoria !== "final") return "Somente servidores podem ser associados a um rack.";
+    if (!podeSerAssociadoAoRack(dados.categoria, dados.tipo)) return "Somente servidores e roteadores podem ser associados a um rack.";
     const rack = await client.query<{ localId: string | null; tamanhoU: number; ativo: boolean }>(
       `SELECT r.local_id::text AS "localId", r.tamanho_u AS "tamanhoU", r.ativo
        FROM racks r WHERE r.id = $1`,

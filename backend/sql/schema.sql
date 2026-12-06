@@ -574,6 +574,7 @@ create table dispositivos (
   constraint dispositivos_rack_servidor_check
     check (
       (categoria = 'final' and tipo = 'Servidor')
+      or (categoria = 'rede' and tipo = 'Roteador' and rack_id is not null)
       or (rack_id is null and rack_posicao_u is null and altura_u = 1)
     )
 );

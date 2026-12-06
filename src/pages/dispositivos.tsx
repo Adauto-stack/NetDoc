@@ -27,6 +27,11 @@ const TIPOS: Record<CategoriaDispositivo, string[]> = {
 const STATUS = ["Ativo", "Inativo", "Manutenção"];
 const CLASSE_CAMPO = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 
+function podeSerInstaladoEmRack(categoria: CategoriaDispositivo, tipo: string) {
+  return (categoria === "final" && tipo === "Servidor") ||
+    (categoria === "rede" && tipo === "Roteador");
+}
+
 interface FormularioDispositivo {
   identificacao: string;
   categoria: CategoriaDispositivo;
@@ -175,6 +180,8 @@ function Dispositivos() {
     ? dispositivos
     : dispositivos.filter((item) => item.categoria === filtro);
   const ehServidor = formulario.categoria === "final" && formulario.tipo === "Servidor";
+  const podeAssociarRack = podeSerInstaladoEmRack(formulario.categoria, formulario.tipo);
+  const exibeAlturaRack = ehServidor || (formulario.tipo === "Roteador" && Boolean(formulario.rackId));
   const rackSelecionado = racks.find((rack) => rack.id === formulario.rackId);
   const capacidadeRack = rackSelecionado?.tamanhoU ?? 48;
   const pontosDoLocal = pontos.filter((ponto) => ponto.localId === formulario.localId && ponto.ativo !== false);
@@ -242,7 +249,7 @@ function Dispositivos() {
                 />
               </label>
 
-              {ehServidor && (
+              {podeAssociarRack && (
                 <label className="space-y-1.5 text-sm">
                   <span>Rack (opcional)</span>
                   <select
@@ -273,7 +280,7 @@ function Dispositivos() {
                 </label>
               )}
 
-              {ehServidor && formulario.rackId && (
+              {podeAssociarRack && formulario.rackId && (
                 <label className="space-y-1.5 text-sm">
                   <span>Posição superior (U)</span>
                   <select
@@ -289,10 +296,10 @@ function Dispositivos() {
                 </label>
               )}
 
-              {ehServidor && (
+              {exibeAlturaRack && (
                 <>
                   <label className="space-y-1.5 text-sm">
-                    <span>Altura do servidor (U)</span>
+                    <span>Altura no rack (U)</span>
                     <select
                       className={CLASSE_CAMPO}
                       value={formulario.alturaU}
@@ -309,7 +316,7 @@ function Dispositivos() {
                 </>
               )}
 
-              {(!ehServidor || !formulario.rackId) ? (
+              {(!podeAssociarRack || !formulario.rackId) ? (
                 <label className="space-y-1.5 text-sm">
                   <span>Local</span>
                   <select
@@ -324,7 +331,7 @@ function Dispositivos() {
                 </label>
               ) : (
                 <div className="space-y-1.5 text-sm">
-                  <span className="block">Local do servidor</span>
+                  <span className="block">Local definido pelo rack</span>
                   <p className="rounded-md border border-input bg-muted/40 px-3 py-2">
                     {locais.find((local) => local.id === formulario.localId)?.nome ?? "Não Atribuído"}
                     {locais.find((local) => local.id === formulario.localId)?.andar
@@ -364,11 +371,11 @@ function Dispositivos() {
                 </select>
               </label>
 
-              {locaisAtivos.length === 0 && !(ehServidor && formulario.rackId) && (
+              {locaisAtivos.length === 0 && !(podeAssociarRack && formulario.rackId) && (
                 <p className="text-sm text-amber-700 sm:col-span-2">Cadastre um local em Configurações → Infraestrutura antes de adicionar dispositivos.</p>
               )}
               <div className="flex gap-2 sm:col-span-2">
-                <Button type="submit" disabled={salvando || (locaisAtivos.length === 0 && !(ehServidor && formulario.rackId))}>
+                <Button type="submit" disabled={salvando || (locaisAtivos.length === 0 && !(podeAssociarRack && formulario.rackId))}>
                   <Save size={16} /> {salvando ? "Salvando..." : "Salvar"}
                 </Button>
                 <Button type="button" variant="outline" onClick={cancelarEdicao}>
@@ -441,7 +448,9 @@ function Dispositivos() {
                     <td className="py-3 pr-4">
                       {dispositivo.rackNome
                         ? `${dispositivo.rackNome} · ${dispositivo.rackPosicaoU == null ? "Posição não definida" : `U${dispositivo.rackPosicaoU}`} · ${dispositivo.alturaU}U`
-                        : dispositivo.tipo === "Servidor" ? `Sem rack · ${dispositivo.alturaU}U` : "Não associado"}
+                        : podeSerInstaladoEmRack(dispositivo.categoria, dispositivo.tipo)
+                          ? `Sem rack · ${dispositivo.alturaU}U`
+                          : "Não associado"}
                     </td>
                     <td className="py-3 pr-4">{dispositivo.pontoNome ?? "Não associado"}</td>
                     <td className="py-3 pr-4">
